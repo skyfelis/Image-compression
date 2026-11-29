@@ -1,0 +1,72 @@
+use eframe::egui;
+use std::sync::Arc;
+
+/// アプリの状態（画面に表示するデータ）を持つ構造体
+struct ImageCompressionApp {
+    message: String,
+}
+
+/// eframe::App トレイトを実装すると「アプリ」として動かせる
+impl eframe::App for ImageCompressionApp {
+    /// 画面を描くたびに呼ばれる（1秒に何十回も呼ばれることがある）
+    fn ui(&mut self, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
+        egui::CentralPanel::default().show(ui, |ui| {
+            ui.heading("画像圧縮ツール");
+            // TODO: self.message を ui.label(...) で表示する
+            ui.label(&self.message);
+        });
+    }
+}
+
+/// 日本語フォントを読み込む
+fn setup_fonts(ctx: &egui::Context) {
+    let mut fonts = egui::FontDefinitions::default();
+
+    // OS ごとに日本語フォントがありそうな場所。見つかった最初の1つを使う
+    let candidates = [
+        "/usr/share/fonts/opentype/ipaexfont-gothic/ipaexg.ttf", // Linux（今の環境）
+        "C:\\Windows\\Fonts\\meiryo.ttc",                        // Windows
+        "/System/Library/Fonts/ヒラギノ角ゴシック W3.ttc",       // Mac
+    ];
+    for path in candidates {
+        if let Ok(bytes) = std::fs::read(path) {
+            fonts
+                .font_data
+                .insert("jp".to_owned(), Arc::new(egui::FontData::from_owned(bytes)));
+            // TODO: fonts.families の Proportional と Monospace の両方に "jp" を追加する
+            //       ヒント: fonts.families.get_mut(&egui::FontFamily::Proportional).unwrap().push("jp".to_owned());
+            fonts
+                .families
+                .get_mut(&egui::FontFamily::Proportional)
+                .unwrap()
+                .push("jp".to_owned());
+            fonts
+                .families
+                .get_mut(&egui::FontFamily::Monospace)
+                .unwrap()
+                .push("jp".to_owned());
+            break;
+        }
+    }
+    ctx.set_fonts(fonts);
+}
+
+/// GUI を起動する（main.rs から呼ぶ）
+pub fn run() -> eframe::Result {
+    let options = eframe::NativeOptions {
+        viewport: egui::ViewportBuilder::default().with_inner_size([480.0, 320.0]),
+        ..Default::default()
+    };
+    eframe::run_native(
+        "imgc",
+        options,
+        Box::new(|cc| {
+            setup_fonts(&cc.egui_ctx);
+            // TODO: ImgcApp を作って Ok(Box::new(...)) で返す
+            //       message には "画像をドロップしてください" を入れる
+            Ok(Box::new(ImageCompressionApp {
+                message: "画像をドロップしてください".to_owned(),
+            }))
+        }),
+    )
+}

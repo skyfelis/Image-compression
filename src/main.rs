@@ -1,10 +1,15 @@
 mod compress; // compress.rs を読み込む
+mod gui;
 use compress::Settings;
 use compress::format_from_path; // 短い名前で使えるようにする
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     // 引数を Vec<String> に集める。args[0] はプログラム名
     let args: Vec<String> = std::env::args().collect();
+    if args.len() == 1 {
+        gui::run()?;
+        return Ok(());
+    }
     if args.len() < 3 {
         eprintln!("使い方: imgc <入力> <出力> [最大サイズ]"); // eprintln! はエラー出力（stderr）に書く
         std::process::exit(1);
