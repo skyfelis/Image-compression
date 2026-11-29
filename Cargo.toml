@@ -5,6 +5,7 @@ edition = "2024"
 
 [dependencies]
 eframe = "0.37.0"
+egui-file-dialog = "0.16.0"
 image = "0.25.10"
 oxipng = { version = "10.2.1", default-features = false, features = ["parallel"] }
 webp = { version = "0.3.1", default-features = false }

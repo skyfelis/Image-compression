@@ -1,20 +1,47 @@
 use eframe::egui;
+use egui_file_dialog::FileDialog;
+use std::path::PathBuf;
 use std::sync::Arc;
 
 /// アプリの状態（画面に表示するデータ）を持つ構造体
 struct ImageCompressionApp {
     message: String,
+    files: Vec<PathBuf>,
+    dialog: FileDialog,
 }
 
 /// eframe::App トレイトを実装すると「アプリ」として動かせる
 impl eframe::App for ImageCompressionApp {
     /// 画面を描くたびに呼ばれる（1秒に何十回も呼ばれることがある）
     fn ui(&mut self, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
+        let dropped = ui.ctx().input(|i| i.raw.dropped_files.clone()); // ← 追加
+        for f in dropped {
+            // ← 追加
+            self.files.push(f.path().to_path_buf()); // ← 追加
+        } // ← 追加
+
         egui::CentralPanel::default().show(ui, |ui| {
             ui.heading("画像圧縮ツール");
             // TODO: self.message を ui.label(...) で表示する
             ui.label(&self.message);
-        });
+            if ui.button("ファイルを選択").clicked() {
+                self.dialog.pick_multiple();
+            }
+
+            for p in &self.files {
+                ui.label(p.display().to_string());
+            }
+
+            if ui.button("クリア").clicked() {
+                self.files.clear();
+            }
+        }); // ← CentralPanel の閉じ（40行目）
+
+        // ↓ ここに移動：毎フレーム、ダイアログを描いて「もう選ばれた？」と聞く
+        self.dialog.update(ui.ctx());
+        if let Some(paths) = self.dialog.take_picked_multiple() {
+            self.files.extend(paths);
+        }
     }
 }
 
@@ -54,7 +81,7 @@ fn setup_fonts(ctx: &egui::Context) {
 /// GUI を起動する（main.rs から呼ぶ）
 pub fn run() -> eframe::Result {
     let options = eframe::NativeOptions {
-        viewport: egui::ViewportBuilder::default().with_inner_size([480.0, 320.0]),
+        viewport: egui::ViewportBuilder::default().with_inner_size([720.0, 520.0]),
         ..Default::default()
     };
     eframe::run_native(
@@ -62,10 +89,10 @@ pub fn run() -> eframe::Result {
         options,
         Box::new(|cc| {
             setup_fonts(&cc.egui_ctx);
-            // TODO: ImgcApp を作って Ok(Box::new(...)) で返す
-            //       message には "画像をドロップしてください" を入れる
             Ok(Box::new(ImageCompressionApp {
                 message: "画像をドロップしてください".to_owned(),
+                files: Vec::new(),
+                dialog: FileDialog::new(),
             }))
         }),
     )
