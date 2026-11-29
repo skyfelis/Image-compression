@@ -5,7 +5,7 @@ use oxipng;
 use std::fs::File; // ← ファイル先頭の use に追加
 use std::io::Write;
 use std::path::Path;
-
+#[derive(Debug, PartialEq)]
 enum Format {
     Jpeg,
     Png,
@@ -24,12 +24,14 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let output = &args[2];
     let format = format_from_path(output).ok_or("対応していない拡張子です")?;
     let mut img = image::open(input)?;
+    let mut resized = false;
 
     if let Some(s) = args.get(3) {
         let max: u32 = s.parse()?;
         let (width, height) = img.dimensions();
         if width > max || height > max {
             img = img.resize(max, max, image::imageops::FilterType::Lanczos3);
+            resized = true;
         }
     }
     match format {
@@ -66,7 +68,12 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     }
 
     let before = std::fs::metadata(input)?.len();
-    let after = std::fs::metadata(output)?.len();
+    let mut after = std::fs::metadata(output)?.len();
+    if (after > before) && !resized && (format_from_path(input) == Some(format)) {
+        std::fs::copy(input, output)?; // 元のほうが小さい場合はコピーする
+        after = std::fs::metadata(output)?.len(); // コピー後のサイズを再取得
+        eprintln!("元のほうが小さいのでコピーしました");
+    }
     let ratio = (1.0 - after as f64 / before as f64) * 100.0;
     println!("{} -> {} bytes ({:.1}% 削減)", before, after, ratio); // {:.1} は小数点以下1桁で表示
 
