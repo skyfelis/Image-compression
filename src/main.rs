@@ -1,5 +1,6 @@
 use image::codecs::jpeg::JpegEncoder;
 use image::{GenericImageView, Rgb, RgbImage};
+use oxipng;
 use std::fs::File; // ← ファイル先頭の use に追加
 use std::path::Path;
 
@@ -36,7 +37,15 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             encoder.encode_image(&rgb)?;
         }
         Format::Png => {
-            img.save(output)?;
+            // ① メモリ上に PNG を書き出す
+            let mut buf: Vec<u8> = Vec::new();
+            img.write_to(&mut std::io::Cursor::new(&mut buf), image::ImageFormat::Png)?;
+
+            // ② TODO: oxipng で最適化（optimize_from_memory と Options::from_preset）
+            let optimized = oxipng::optimize_from_memory(&buf, &oxipng::Options::from_preset(3))?;
+
+            // ③ TODO: ファイルに書き込む（ヒント: std::fs::write(パス, &バイト列)?）
+            std::fs::write(output, &optimized)?;
         }
     }
 
