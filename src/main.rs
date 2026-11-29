@@ -1,17 +1,26 @@
 use image::codecs::jpeg::JpegEncoder;
-use image::{Rgb, RgbImage};
+use image::{GenericImageView, Rgb, RgbImage};
 use std::fs::File; // ← ファイル先頭の use に追加
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     // 引数を Vec<String> に集める。args[0] はプログラム名
     let args: Vec<String> = std::env::args().collect();
     if args.len() < 3 {
-        eprintln!("使い方: imgc <入力> <出力>"); // eprintln! はエラー出力（stderr）に書く
+        eprintln!("使い方: imgc <入力> <出力> [最大サイズ]"); // eprintln! はエラー出力（stderr）に書く
         std::process::exit(1);
     }
     let input = &args[1];
     let output = &args[2];
-    let img = image::open(input)?;
+    let mut img = image::open(input)?;
+
+    if let Some(s) = args.get(3) {
+        let max: u32 = s.parse()?;
+        let (width, height) = img.dimensions();
+        if width > max || height > max {
+            img = img.resize(max, max, image::imageops::FilterType::Lanczos3);
+        }
+    }
+
     let rgb = flatten_on_white(&img);
     let mut file = File::create(output)?;
     let mut encoder = JpegEncoder::new_with_quality(&mut file, 80);
