@@ -1,0 +1,42 @@
+use image::codecs::jpeg::JpegEncoder;
+use image::{Rgb, RgbImage};
+use std::fs::File; // ← ファイル先頭の use に追加
+
+fn main() -> Result<(), Box<dyn std::error::Error>> {
+    // 引数を Vec<String> に集める。args[0] はプログラム名
+    let args: Vec<String> = std::env::args().collect();
+    if args.len() < 3 {
+        eprintln!("使い方: imgc <入力> <出力>"); // eprintln! はエラー出力（stderr）に書く
+        std::process::exit(1);
+    }
+    let input = &args[1];
+    let output = &args[2];
+    let img = image::open(input)?;
+    let rgb = flatten_on_white(&img);
+    let mut file = File::create(output)?;
+    let mut encoder = JpegEncoder::new_with_quality(&mut file, 80);
+    encoder.encode_image(&rgb)?;
+
+    let before = std::fs::metadata(input)?.len();
+    let after = std::fs::metadata(output)?.len();
+    let ratio = (1.0 - after as f64 / before as f64) * 100.0;
+    println!("{} -> {} bytes ({:.1}% 削減)", before, after, ratio); // {:.1} は小数点以下1桁で表示
+
+    Ok(()) // 最後まで来たら「成功・中身なし」を返す
+}
+
+/// 透明部分を白背景に合成して RGB 画像にする
+fn flatten_on_white(img: &image::DynamicImage) -> RgbImage {
+    let rgba = img.to_rgba8();
+    let (w, h) = rgba.dimensions();
+    let mut out = RgbImage::new(w, h); // 真っ黒の新しい画像
+
+    // enumerate_pixels() は (x, y, &ピクセル) を順番に返す
+    for (x, y, px) in rgba.enumerate_pixels() {
+        let [r, g, b, a] = px.0; // px.0 は [u8; 4] の配列
+        let alpha = a as f32 / 255.0;
+        let blend = |c: u8| -> u8 { (c as f32 * alpha + 255.0 * (1.0 - alpha)).round() as u8 };
+        out.put_pixel(x, y, Rgb([blend(r), blend(g), blend(b)]));
+    }
+    out
+}
