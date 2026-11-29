@@ -10,15 +10,23 @@ struct ImageCompressionApp {
     dialog: FileDialog,
 }
 
+impl ImageCompressionApp {
+    /// まだ一覧にないファイルだけ追加する
+    fn add_file(&mut self, path: PathBuf) {
+        if !self.files.contains(&path) {
+            self.files.push(path);
+        }
+    }
+}
+
 /// eframe::App トレイトを実装すると「アプリ」として動かせる
 impl eframe::App for ImageCompressionApp {
     /// 画面を描くたびに呼ばれる（1秒に何十回も呼ばれることがある）
     fn ui(&mut self, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
-        let dropped = ui.ctx().input(|i| i.raw.dropped_files.clone()); // ← 追加
+        let dropped = ui.ctx().input(|i| i.raw.dropped_files.clone());
         for f in dropped {
-            // ← 追加
-            self.files.push(f.path().to_path_buf()); // ← 追加
-        } // ← 追加
+            self.add_file(f.path().to_path_buf());
+        }
 
         egui::CentralPanel::default().show(ui, |ui| {
             ui.heading("画像圧縮ツール");
@@ -40,7 +48,9 @@ impl eframe::App for ImageCompressionApp {
         // ↓ ここに移動：毎フレーム、ダイアログを描いて「もう選ばれた？」と聞く
         self.dialog.update(ui.ctx());
         if let Some(paths) = self.dialog.take_picked_multiple() {
-            self.files.extend(paths);
+            for p in paths {
+                self.add_file(p);
+            }
         }
     }
 }
@@ -92,7 +102,12 @@ pub fn run() -> eframe::Result {
             Ok(Box::new(ImageCompressionApp {
                 message: "画像をドロップしてください".to_owned(),
                 files: Vec::new(),
-                dialog: FileDialog::new(),
+                dialog: FileDialog::new()
+                    .add_file_filter_extensions(
+                        "画像",
+                        vec!["jpg", "jpeg", "png", "webp", "avif", "gif", "bmp", "tiff"],
+                    )
+                    .default_file_filter("画像"),
             }))
         }),
     )
