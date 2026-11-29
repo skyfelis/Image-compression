@@ -1,17 +1,12 @@
+mod compress; // compress.rs を読み込む
+use compress::{Format, flatten_on_white, format_from_path}; // 短い名前で使えるようにする
+
+use image::GenericImageView;
 use image::codecs::avif::AvifEncoder;
 use image::codecs::jpeg::JpegEncoder;
-use image::{GenericImageView, Rgb, RgbImage};
 use oxipng;
 use std::fs::File; // ← ファイル先頭の use に追加
 use std::io::Write;
-use std::path::Path;
-#[derive(Debug, PartialEq)]
-enum Format {
-    Jpeg,
-    Png,
-    Webp,
-    Avif,
-}
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     // 引数を Vec<String> に集める。args[0] はプログラム名
@@ -78,31 +73,4 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     println!("{} -> {} bytes ({:.1}% 削減)", before, after, ratio); // {:.1} は小数点以下1桁で表示
 
     Ok(()) // 最後まで来たら「成功・中身なし」を返す
-}
-
-fn format_from_path(path: &str) -> Option<Format> {
-    let ext = Path::new(path).extension()?.to_str()?.to_lowercase();
-    match ext.as_str() {
-        "jpg" | "jpeg" => Some(Format::Jpeg),
-        "png" => Some(Format::Png),
-        "webp" => Some(Format::Webp),
-        "avif" => Some(Format::Avif),
-        _ => None,
-    }
-}
-
-/// 透明部分を白背景に合成して RGB 画像にする
-fn flatten_on_white(img: &image::DynamicImage) -> RgbImage {
-    let rgba = img.to_rgba8();
-    let (w, h) = rgba.dimensions();
-    let mut out = RgbImage::new(w, h); // 真っ黒の新しい画像
-
-    // enumerate_pixels() は (x, y, &ピクセル) を順番に返す
-    for (x, y, px) in rgba.enumerate_pixels() {
-        let [r, g, b, a] = px.0; // px.0 は [u8; 4] の配列
-        let alpha = a as f32 / 255.0;
-        let blend = |c: u8| -> u8 { (c as f32 * alpha + 255.0 * (1.0 - alpha)).round() as u8 };
-        out.put_pixel(x, y, Rgb([blend(r), blend(g), blend(b)]));
-    }
-    out
 }
