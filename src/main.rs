@@ -1,12 +1,16 @@
+use image::codecs::avif::AvifEncoder;
 use image::codecs::jpeg::JpegEncoder;
 use image::{GenericImageView, Rgb, RgbImage};
 use oxipng;
 use std::fs::File; // ← ファイル先頭の use に追加
+use std::io::Write;
 use std::path::Path;
 
 enum Format {
     Jpeg,
     Png,
+    Webp,
+    Avif,
 }
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
@@ -47,6 +51,18 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             // ③ TODO: ファイルに書き込む（ヒント: std::fs::write(パス, &バイト列)?）
             std::fs::write(output, &optimized)?;
         }
+        Format::Webp => {
+            let rgba = img.to_rgba8();
+            let mut file = File::create(output)?;
+            let encoder = webp::Encoder::from_rgba(&rgba, rgba.width(), rgba.height());
+            let webp_data = encoder.encode(80.0); // 80% 品質でエンコード
+            file.write_all(&webp_data)?;
+        }
+        Format::Avif => {
+            let file = File::create(output)?;
+            let encoder = AvifEncoder::new_with_speed_quality(file, 6, 80);
+            img.write_with_encoder(encoder)?;
+        }
     }
 
     let before = std::fs::metadata(input)?.len();
@@ -62,6 +78,8 @@ fn format_from_path(path: &str) -> Option<Format> {
     match ext.as_str() {
         "jpg" | "jpeg" => Some(Format::Jpeg),
         "png" => Some(Format::Png),
+        "webp" => Some(Format::Webp),
+        "avif" => Some(Format::Avif),
         _ => None,
     }
 }
