@@ -1,6 +1,12 @@
 use image::codecs::jpeg::JpegEncoder;
 use image::{GenericImageView, Rgb, RgbImage};
 use std::fs::File; // ← ファイル先頭の use に追加
+use std::path::Path;
+
+enum Format {
+    Jpeg,
+    Png,
+}
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     // 引数を Vec<String> に集める。args[0] はプログラム名
@@ -11,6 +17,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     }
     let input = &args[1];
     let output = &args[2];
+    let format = format_from_path(output).ok_or("対応していない拡張子です")?;
     let mut img = image::open(input)?;
 
     if let Some(s) = args.get(3) {
@@ -20,11 +27,18 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             img = img.resize(max, max, image::imageops::FilterType::Lanczos3);
         }
     }
-
-    let rgb = flatten_on_white(&img);
-    let mut file = File::create(output)?;
-    let mut encoder = JpegEncoder::new_with_quality(&mut file, 80);
-    encoder.encode_image(&rgb)?;
+    match format {
+        Format::Jpeg => {
+            // 今の 24〜27行目をそのまま中に入れる
+            let rgb = flatten_on_white(&img);
+            let mut file = File::create(output)?;
+            let mut encoder = JpegEncoder::new_with_quality(&mut file, 80);
+            encoder.encode_image(&rgb)?;
+        }
+        Format::Png => {
+            img.save(output)?;
+        }
+    }
 
     let before = std::fs::metadata(input)?.len();
     let after = std::fs::metadata(output)?.len();
@@ -32,6 +46,15 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     println!("{} -> {} bytes ({:.1}% 削減)", before, after, ratio); // {:.1} は小数点以下1桁で表示
 
     Ok(()) // 最後まで来たら「成功・中身なし」を返す
+}
+
+fn format_from_path(path: &str) -> Option<Format> {
+    let ext = Path::new(path).extension()?.to_str()?.to_lowercase();
+    match ext.as_str() {
+        "jpg" | "jpeg" => Some(Format::Jpeg),
+        "png" => Some(Format::Png),
+        _ => None,
+    }
 }
 
 /// 透明部分を白背景に合成して RGB 画像にする
