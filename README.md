@@ -15,6 +15,7 @@ A command-line tool written in Rust for compressing and resizing images. (A GUI 
 
 - Rust (cargo)
 - A C compiler (e.g. gcc), used to build the WebP encoder (libwebp)
+- libdav1d, used to read AVIF images (Ubuntu: `sudo apt install libdav1d-dev`)
 
 ## Build
 
@@ -22,11 +23,13 @@ A command-line tool written in Rust for compressing and resizing images. (A GUI 
 cargo build --release
 ```
 
+If libdav1d is not available, you can build without AVIF input using `cargo build --release --no-default-features`.
+
 The executable is created at `target/release/imgc`.
 
 ## Usage
 
-```
+```text
 imgc <input> <output> [max-size]
 ```
 
@@ -56,7 +59,7 @@ imgc image.png image_min.png
 
 ### Input
 
-JPEG / PNG / WebP / GIF / BMP / TIFF and more (AVIF input is not supported)
+JPEG / PNG / WebP / GIF / BMP / TIFF / AVIF and more
 
 ## Compression examples
 

@@ -15,6 +15,7 @@
 
 - Rust（cargo）
 - C コンパイラ（gcc など）：WebP のエンコーダ（libwebp）のビルドに使います
+- libdav1d：AVIF の読み込みに使います（Ubuntu: sudo apt install libdav1d-dev）
 
 ## ビルド
 
@@ -22,11 +23,13 @@
 cargo build --release
 ```
 
+libdav1d がない環境では `cargo build --release --no-default-features` で、AVIF 入力なしでビルドできます
+
 実行ファイルは `target/release/imgc` にできます。
 
 ## 使い方
 
-```
+```text
 imgc <入力> <出力> [最大サイズ]
 ```
 
@@ -56,7 +59,7 @@ imgc image.png image_min.png
 
 ### 入力
 
-JPEG / PNG / WebP / GIF / BMP / TIFF など（AVIF の読み込みには未対応）
+JPEG / PNG / WebP / GIF / BMP / TIFF / AVIF など
 
 ## 圧縮の目安
 
