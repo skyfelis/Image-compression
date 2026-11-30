@@ -47,8 +47,8 @@ impl ImageCompressionApp {
     /// 一覧の全ファイルを圧縮して、結果を self.results に入れる
     fn run_compress(&mut self, ctx: &egui::Context) {
         self.results.clear();
-        // 選んだフォルダの中の compressed/ に出力する
-        let out_dir = self.output_dir.clone().unwrap().join("compressed");
+        // 保存先（選んだフォルダの compressed/。選んだのが compressed/ ならそこ）
+        let out_dir = save_dir(self.output_dir.as_ref().unwrap());
 
         // フォルダがなければ作る。作れなかったら、エラーを表示して中止する
         if let Err(e) = std::fs::create_dir_all(&out_dir) {
@@ -208,7 +208,8 @@ impl eframe::App for ImageCompressionApp {
                 }
                 match &self.output_dir {
                     Some(d) => {
-                        ui.label(d.display().to_string());
+                        // 実際に保存されるフォルダを表示する
+                        ui.label(format!("保存先: {}", save_dir(d).display()));
                     }
                     None => {
                         ui.label("（未選択）");
@@ -281,6 +282,22 @@ fn name_error(name: &str) -> Option<&'static str> {
     }
 
     None
+}
+
+/// 選んだフォルダから、実際に保存するフォルダを決める
+/// - 選んだフォルダ自体が compressed なら、そこに保存する（compressed/compressed を作らない）
+/// - それ以外は、その中の compressed/ に保存する（すでにあればそれを使う）
+/// Windows や Mac はフォルダ名の大文字小文字を区別しないので、Compressed なども同じ扱いにする
+fn save_dir(selected: &Path) -> PathBuf {
+    let is_compressed = selected
+        .file_name()
+        .map(|n| n.to_string_lossy().eq_ignore_ascii_case("compressed"))
+        .unwrap_or(false);
+    if is_compressed {
+        selected.to_path_buf()
+    } else {
+        selected.join("compressed")
+    }
 }
 
 /// 自動リネームのファイル名（拡張子なし）を作る
