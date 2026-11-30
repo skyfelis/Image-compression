@@ -11,7 +11,7 @@ impl ImageCompressionApp {
     pub(super) fn ui_files(&mut self, ui: &mut egui::Ui, busy: bool) {
         card(ui, |ui| {
             ui.horizontal(|ui| {
-                section_title(ui, format!("入力ファイル（{}）", self.files.len()));
+                section_title(ui, format!("入力ファイル ({})", self.files.len()));
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                     if ui.add_enabled(!busy, egui::Button::new("クリア")).clicked() {
                         self.files.clear();
@@ -153,12 +153,17 @@ impl ImageCompressionApp {
         let label = if busy {
             "圧縮中…".to_string()
         } else {
-            format!("圧縮する（{}ファイル）", self.files.len())
+            format!("圧縮する ({}ファイル)", self.files.len())
         };
-        if ui
-            .add_enabled(ready, theme::primary_button(label, ui.available_width()))
-            .clicked()
-        {
+        // ボタンの中の文字は周りのレイアウトの揃え方に従うので、中央揃えの中に置く
+        let clicked = ui
+            .with_layout(egui::Layout::top_down(egui::Align::Center), |ui| {
+                let width = ui.available_width();
+                ui.add_enabled(ready, theme::primary_button(label, width))
+                    .clicked()
+            })
+            .inner;
+        if clicked {
             self.start_compress(ui.ctx());
         }
 
@@ -259,7 +264,7 @@ impl ImageCompressionApp {
         if !self.is_busy() && before > 0 {
             ui.add_space(4.0);
             ui.strong(format!(
-                "合計: {} → {}（{:.0}% 削減）",
+                "合計: {} → {} ({:.0}% 削減)",
                 human_size(before),
                 human_size(after),
                 reduction(before, after)

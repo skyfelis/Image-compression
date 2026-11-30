@@ -78,9 +78,11 @@ pub(super) fn card<R>(ui: &mut egui::Ui, add_contents: impl FnOnce(&mut egui::Ui
         .inner
 }
 
-/// 見出し（青・太字）
+/// 見出し（青・本文より大きめ）
+///
+/// 埋め込んでいるフォントは Regular だけで、`strong()` も色を濃くするだけなので、太さではなく大きさで区別する
 pub(super) fn section_title(ui: &mut egui::Ui, text: impl Into<String>) {
-    ui.label(egui::RichText::new(text).color(BLUE).strong());
+    ui.label(egui::RichText::new(text).color(BLUE).size(15.5));
 }
 
 /// 主要なボタン（青地に白文字）

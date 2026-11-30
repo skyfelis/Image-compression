@@ -25,7 +25,7 @@ pub(super) fn name_error(name: &str) -> Option<&'static str> {
             && base.len() == 4
             && matches!(base.as_bytes()[3], b'1'..=b'9'));
     if reserved {
-        return Some("Windows で使えない名前です（CON, NUL, COM1 など）");
+        return Some("Windows で使えない名前です (CON, NUL, COM1 など)");
     }
 
     None
