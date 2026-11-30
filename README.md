@@ -13,7 +13,12 @@ A tool written in Rust for compressing and resizing images. Run it without argum
 
 ## Download
 
-Linux and Windows builds are created automatically by GitHub [Actions](../../actions). Open the latest run and download `shibori-linux-x86_64` or `shibori-windows-x86_64` from "Artifacts".
+Download the file for your OS from [Releases](../../releases) and extract it.
+
+- Linux: `shibori-<version>-linux-x86_64.tar.gz`
+- Windows: `shibori-<version>-windows-x86_64.zip`
+
+The latest unreleased build is available from "Artifacts" in the [Actions](../../actions) runs.
 
 The required libraries and the Japanese font are built into the executable, so it runs as is.
 

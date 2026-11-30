@@ -13,7 +13,12 @@
 
 ## ダウンロード
 
-GitHub の [Actions](../../actions) で、Linux 版と Windows 版を自動でビルドしています。最新の実行結果を開き、「Artifacts」から `shibori-linux-x86_64` または `shibori-windows-x86_64` をダウンロードしてください。
+[Releases](../../releases) から、使っている OS 用のファイルをダウンロードして展開してください。
+
+- Linux：`shibori-<バージョン>-linux-x86_64.tar.gz`
+- Windows：`shibori-<バージョン>-windows-x86_64.zip`
+
+リリース前の最新版は、[Actions](../../actions) の実行結果の「Artifacts」からダウンロードできます。
 
 実行ファイルには必要なライブラリと日本語フォントが組み込まれているので、そのまま起動できます。
 

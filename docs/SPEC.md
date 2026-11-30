@@ -238,6 +238,7 @@ photo.jpg → [ photo ] .webp
 | libwebp | WebP の書き出し | `webp` クレートがビルド時に C のソースからビルドする |
 | dav1d | AVIF の読み込み | `.cargo/config.toml` の `SYSTEM_DEPS_DAV1D_BUILD_INTERNAL=always` により、ビルド時に dav1d 1.5.0 のソースを取得して meson・ninja・nasm で静的ライブラリを作る（Windows は下記） |
 | 日本語フォント | GUI の表示 | `include_bytes!` で埋め込む |
+| アイコン | ウィンドウ・タスクバー・exe | ウィンドウ用は `assets/icon/shibori.png` を `include_bytes!` で埋め込む。Windows の exe には `build.rs`（`winresource`）で `assets/icon/shibori.ico` を埋め込む |
 
 Linux の実行ファイルが実行時に必要とするのは `libc` `libm` `libgcc_s` だけ。GUI の表示に使う X11・Wayland・OpenGL のライブラリは、起動時に OS から探して読み込む。
 
@@ -254,6 +255,25 @@ GitHub Actions（`.github/workflows/build.yml`）で、`main` への push・`v*`
 - Mac は対象外
 - Windows では、`dav1d-sys` に任せると meson が静的ライブラリを `libdav1d.a` という名前で作り、Rust のリンカーが探す `dav1d.lib` と合わずにリンクに失敗する。そのため、ワークフローの中で dav1d 1.5.5 を先にリリース設定でビルドし、`dav1d.lib` という名前でコピーしてから、`SYSTEM_DEPS_DAV1D_BUILD_INTERNAL=never`・`SYSTEM_DEPS_DAV1D_LINK=static`・`PKG_CONFIG_PATH` で見つけさせる（環境変数で設定した値は `.cargo/config.toml` の値より優先される）
   - Windows だけ dav1d 1.5.5 を使うのは、1.5.0（`dav1d-sys` が使う版）が新しい MSVC でコンパイルできないため（`__has_include_next` が未定義。1.5.5 で修正済み）。どちらも API バージョンは 7.0 で、Rust 側の `dav1d` クレートはそのまま使える
+
+### リリース
+
+`v` で始まるタグ（例：`v0.1.0`）を push すると、ビルドとテストのあと、GitHub Releases にリリースを作り、次のファイルを添付する。リリースノートはコミットとプルリクエストから自動で作る。
+
+| ファイル | 中身 |
+| --- | --- |
+| `shibori-<タグ>-linux-x86_64.tar.gz` | `imgc`（実行権限付き）・`OFL.txt`・README |
+| `shibori-<タグ>-windows-x86_64.zip` | `imgc.exe`・`OFL.txt`・README |
+
+タグは `Cargo.toml` の `version` と揃える。
+
+### アイコン
+
+`tools/icongen`（独立した小さな Rust プログラム）で、図形を組み合わせて描いている。青い角丸の正方形に、白い写真のカードを左右の矢印が絞るデザイン。ICO には 16〜256px の各サイズを、縮小ではなくそれぞれのサイズで描いて入れる。作り直すときは次を実行する。
+
+```bash
+cargo run --release --manifest-path tools/icongen/Cargo.toml
+```
 
 ### Windows 版の動き
 

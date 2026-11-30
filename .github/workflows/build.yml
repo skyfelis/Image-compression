@@ -82,3 +82,31 @@ jobs:
         with:
           name: ${{ matrix.artifact }}
           path: dist/
+
+  # v* のタグを push したときだけ、GitHub Releases にファイルを添付してリリースを作る
+  release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: artifacts
+
+      # Artifacts を経由すると実行権限が消えるので、Linux 版は付け直して tar.gz にする
+      - name: Archive
+        run: |
+          ver="${GITHUB_REF_NAME}"
+          cd artifacts
+          chmod +x shibori-linux-x86_64/imgc
+          tar -czf "../shibori-${ver}-linux-x86_64.tar.gz" -C shibori-linux-x86_64 .
+          (cd shibori-windows-x86_64 && zip -r "../../shibori-${ver}-windows-x86_64.zip" .)
+
+      - uses: softprops/action-gh-release@v2
+        with:
+          files: |
+            shibori-*-linux-x86_64.tar.gz
+            shibori-*-windows-x86_64.zip
+          generate_release_notes: true
