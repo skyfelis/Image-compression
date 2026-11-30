@@ -10,10 +10,16 @@ enum Naming {
     Auto,   // 自動
     Manual, // 手動
 }
+
+struct FileEntry {
+    path: PathBuf,
+    name: String,
+}
+
 /// アプリの状態（画面に表示するデータ）を持つ構造体
 struct ImageCompressionApp {
     message: String,
-    files: Vec<PathBuf>,
+    files: Vec<FileEntry>,
     dialog: FileDialog,
     format: Format,
     quality: u8,
@@ -29,8 +35,12 @@ struct ImageCompressionApp {
 impl ImageCompressionApp {
     /// まだ一覧にないファイルだけ追加する
     fn add_file(&mut self, path: PathBuf) {
-        if !self.files.contains(&path) {
-            self.files.push(path);
+        // 一覧の中に、パスが同じものが1つでもあれば追加しない
+        let exists = self.files.iter().any(|f| f.path == path);
+        if !exists {
+            // 手動リネームの初期値は、元の名前（拡張子なし）
+            let name = path.file_stem().unwrap().to_string_lossy().to_string();
+            self.files.push(FileEntry { path, name });
         }
     }
 
@@ -54,10 +64,13 @@ impl ImageCompressionApp {
         // (入力パス, 出力パス) の組を、全ファイル分作る
         let mut jobs: Vec<(PathBuf, PathBuf)> = Vec::new();
         for input in &self.files {
-            let stem = input.file_stem().unwrap().to_string_lossy();
-            let name = auto_name(&stem, settings.max_size, &stamp);
+            let stem = input.path.file_stem().unwrap().to_string_lossy();
+            let name = match self.naming {
+                Naming::Auto => auto_name(&stem, settings.max_size, &stamp),
+                Naming::Manual => input.name.clone(),
+            };
             let output = out_dir.join(format!("{}.{}", name, settings.format.extension()));
-            jobs.push((input.clone(), output));
+            jobs.push((input.path.clone(), output));
         }
 
         let ctx = ctx.clone();
@@ -101,14 +114,33 @@ impl eframe::App for ImageCompressionApp {
 
         egui::CentralPanel::default().show(ui, |ui| {
             ui.heading("画像圧縮ツール");
-            // TODO: self.message を ui.label(...) で表示する
             ui.label(&self.message);
             if ui.button("ファイルを選択").clicked() {
                 self.dialog.pick_multiple();
             }
 
-            for p in &self.files {
-                ui.label(p.display().to_string());
+            let ext = self.format.extension();
+            for p in &mut self.files {
+                // ← &mut にする（入力欄で書き換えるため）
+                match self.naming {
+                    Naming::Auto => {
+                        ui.label(p.path.display().to_string());
+                    }
+                    Naming::Manual => {
+                        ui.horizontal(|ui| {
+                            ui.label(
+                                p.path
+                                    .file_name()
+                                    .unwrap_or_default()
+                                    .to_string_lossy()
+                                    .into_owned(),
+                            );
+                            ui.label("→");
+                            ui.text_edit_singleline(&mut p.name); // 1行の入力欄
+                            ui.label(format!(".{}", ext));
+                        });
+                    }
+                }
             }
 
             if ui.button("クリア").clicked() {
