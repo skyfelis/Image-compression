@@ -14,6 +14,18 @@ pub enum Format {
     Avif,
 }
 
+impl Format {
+    /// 出力ファイルの拡張子
+    pub fn extension(&self) -> &'static str {
+        match self {
+            Format::Jpeg => "jpg",
+            Format::Png => "png",
+            Format::Webp => "webp",
+            Format::Avif => "avif",
+        }
+    }
+}
+
 pub struct Settings {
     pub format: Format,
     pub quality: u8,

@@ -1,7 +1,8 @@
-use crate::compress::Format;
+use crate::compress::{self, Format, Settings};
 use eframe::egui;
 use egui_file_dialog::FileDialog;
 use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 /// アプリの状態（画面に表示するデータ）を持つ構造体
@@ -13,6 +14,9 @@ struct ImageCompressionApp {
     quality: u8,
     resize: bool,
     max_size: u32,
+    output_dir: Option<PathBuf>,
+    dir_dialog: FileDialog,
+    results: Vec<String>,
 }
 
 impl ImageCompressionApp {
@@ -20,6 +24,59 @@ impl ImageCompressionApp {
     fn add_file(&mut self, path: PathBuf) {
         if !self.files.contains(&path) {
             self.files.push(path);
+        }
+    }
+
+    /// 一覧の全ファイルを圧縮して、結果を self.results に入れる
+    fn run_compress(&mut self) {
+        self.results.clear();
+
+        // 出力フォルダ（ボタンが押せる時点で必ず Some なので unwrap して大丈夫）
+        let out_dir = self.output_dir.clone().unwrap();
+
+        let settings = Settings {
+            format: self.format,
+            quality: self.quality,
+            max_size: if self.resize {
+                Some(self.max_size)
+            } else {
+                None
+            },
+        };
+
+        for input in &self.files {
+            // 元のファイル名から拡張子を除いた部分（photo_large.jpg → photo_large）
+            let stem = input.file_stem().unwrap().to_string_lossy();
+            let mut output = out_dir.join(format!("{}.{}", stem, self.format.extension()));
+
+            // 元のファイルを上書きしてしまう場合は、名前に _compressed を付ける
+            if output == *input {
+                output = out_dir.join(format!("{}_compressed.{}", stem, self.format.extension()));
+            }
+
+            // compress() は &str を受け取るので、パスを文字列に変換して渡す
+            let result = compress::compress(
+                &input.to_string_lossy(),
+                &output.to_string_lossy(),
+                &settings,
+            );
+
+            // 表示用のファイル名
+            let name = input.file_name().unwrap().to_string_lossy();
+
+            match result {
+                Ok(outcome) => {
+                    let ratio = 100.0 * (outcome.before as f64 - outcome.after as f64)
+                        / outcome.before as f64;
+                    self.results.push(format!(
+                        "{}: {} → {} バイト ({:.1}% 削減)",
+                        name, outcome.before, outcome.after, ratio
+                    ));
+                }
+                Err(e) => {
+                    self.results.push(format!("{}: エラー: {}", name, e));
+                }
+            }
         }
     }
 }
@@ -60,19 +117,44 @@ impl eframe::App for ImageCompressionApp {
                 ui.radio_value(&mut self.format, Format::Avif, "AVIF");
             });
 
-            // TODO: 品質スライダー（前回の例そのまま）
-            ui.add(egui::Slider::new(&mut self.quality, 1..=100).text("品質"));
+            ui.add_enabled(
+                self.format != Format::Png,
+                egui::Slider::new(&mut self.quality, 1..=100).text("品質"),
+            );
 
             ui.horizontal(|ui| {
-                // TODO: ui.checkbox(&mut self.resize, "リサイズする");
-                // TODO: 最大サイズの DragValue（前回の例そのまま）
                 ui.checkbox(&mut self.resize, "リサイズする");
-                ui.add(
+                ui.add_enabled(
+                    self.resize,
                     egui::DragValue::new(&mut self.max_size)
                         .range(1..=8192)
                         .suffix(" px"),
                 );
             });
+            ui.separator();
+
+            ui.horizontal(|ui| {
+                if ui.button("出力先を選択").clicked() {
+                    self.dir_dialog.pick_directory();
+                }
+                match &self.output_dir {
+                    Some(d) => {
+                        ui.label(d.display().to_string());
+                    }
+                    None => {
+                        ui.label("（未選択）");
+                    }
+                }
+            });
+
+            let ready = !self.files.is_empty() && self.output_dir.is_some();
+            if ui.add_enabled(ready, egui::Button::new("圧縮")).clicked() {
+                self.run_compress();
+            }
+
+            for r in &self.results {
+                ui.label(r);
+            }
         }); // ← CentralPanel の閉じ（40行目）
 
         // ↓ ここに移動：毎フレーム、ダイアログを描いて「もう選ばれた？」と聞く
@@ -81,6 +163,11 @@ impl eframe::App for ImageCompressionApp {
             for p in paths {
                 self.add_file(p);
             }
+        }
+
+        self.dir_dialog.update(ui.ctx());
+        if let Some(dir) = self.dir_dialog.take_picked() {
+            self.output_dir = Some(dir);
         }
     }
 }
@@ -142,6 +229,9 @@ pub fn run() -> eframe::Result {
                 quality: 80,
                 resize: false,
                 max_size: 1920,
+                output_dir: None,
+                dir_dialog: FileDialog::new(),
+                results: Vec::new(),
             }))
         }),
     )
