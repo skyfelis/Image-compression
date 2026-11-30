@@ -401,7 +401,7 @@ pub fn run() -> eframe::Result {
             }
 
             Ok(Box::new(ImageCompressionApp {
-                message: "画像をドロップしてください".to_owned(),
+                message: "画像をドロップするか、ファイルを選択してください".to_owned(),
                 files: Vec::new(),
                 dialog: FileDialog::new()
                     .add_file_filter_extensions("画像", extensions)
