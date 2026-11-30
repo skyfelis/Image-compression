@@ -1,3 +1,4 @@
+use crate::compress::Format;
 use eframe::egui;
 use egui_file_dialog::FileDialog;
 use std::path::PathBuf;
@@ -8,6 +9,10 @@ struct ImageCompressionApp {
     message: String,
     files: Vec<PathBuf>,
     dialog: FileDialog,
+    format: Format,
+    quality: u8,
+    resize: bool,
+    max_size: u32,
 }
 
 impl ImageCompressionApp {
@@ -43,6 +48,31 @@ impl eframe::App for ImageCompressionApp {
             if ui.button("クリア").clicked() {
                 self.files.clear();
             }
+
+            ui.separator();
+
+            ui.horizontal(|ui| {
+                ui.label("出力形式:");
+                ui.radio_value(&mut self.format, Format::Jpeg, "JPEG");
+                // TODO: Png・Webp・Avif の3つも同じように
+                ui.radio_value(&mut self.format, Format::Png, "PNG");
+                ui.radio_value(&mut self.format, Format::Webp, "WebP");
+                ui.radio_value(&mut self.format, Format::Avif, "AVIF");
+            });
+
+            // TODO: 品質スライダー（前回の例そのまま）
+            ui.add(egui::Slider::new(&mut self.quality, 1..=100).text("品質"));
+
+            ui.horizontal(|ui| {
+                // TODO: ui.checkbox(&mut self.resize, "リサイズする");
+                // TODO: 最大サイズの DragValue（前回の例そのまま）
+                ui.checkbox(&mut self.resize, "リサイズする");
+                ui.add(
+                    egui::DragValue::new(&mut self.max_size)
+                        .range(1..=8192)
+                        .suffix(" px"),
+                );
+            });
         }); // ← CentralPanel の閉じ（40行目）
 
         // ↓ ここに移動：毎フレーム、ダイアログを描いて「もう選ばれた？」と聞く
@@ -108,6 +138,10 @@ pub fn run() -> eframe::Result {
                         vec!["jpg", "jpeg", "png", "webp", "avif", "gif", "bmp", "tiff"],
                     )
                     .default_file_filter("画像"),
+                format: Format::Webp,
+                quality: 80,
+                resize: false,
+                max_size: 1920,
             }))
         }),
     )
