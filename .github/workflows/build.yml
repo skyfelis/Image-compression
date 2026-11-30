@@ -42,6 +42,25 @@ jobs:
       - uses: ilammy/msvc-dev-cmd@v1
         if: runner.os == 'Windows'
 
+      # dav1d-sys に任せると、MSVC でも libdav1d.a という名前で作られ、
+      # Rust のリンカーが探す dav1d.lib が見つからない。
+      # そのため Windows では先に自分でビルドし、dav1d.lib として置いてから pkg-config で見つけさせる
+      - name: Build dav1d (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $src = "$env:RUNNER_TEMP\dav1d-src"
+          $build = "$env:RUNNER_TEMP\dav1d-build"
+          $prefix = "$env:RUNNER_TEMP\dav1d"
+          git clone --depth 1 -b 1.5.0 https://code.videolan.org/videolan/dav1d.git $src
+          meson setup $build $src --buildtype release -Ddefault_library=static -Denable_tools=false -Denable_tests=false --prefix $prefix
+          ninja -C $build
+          meson install -C $build
+          Copy-Item "$prefix\lib\libdav1d.a" "$prefix\lib\dav1d.lib"
+          "PKG_CONFIG_PATH=$prefix\lib\pkgconfig" | Out-File -FilePath $env:GITHUB_ENV -Append
+          "SYSTEM_DEPS_DAV1D_BUILD_INTERNAL=never" | Out-File -FilePath $env:GITHUB_ENV -Append
+          "SYSTEM_DEPS_DAV1D_LINK=static" | Out-File -FilePath $env:GITHUB_ENV -Append
+
       - uses: Swatinem/rust-cache@v2
 
       - run: cargo test --release
