@@ -1,6 +1,7 @@
 //! 画面の各パーツ（見た目は docs/SPEC.md の「画面の構成」「結果の表示」）
 
 use super::naming::{name_error, save_dir};
+use super::theme::{self, card, section_title};
 use super::units::{human_size, reduction};
 use super::{ImageCompressionApp, Naming};
 use crate::compress::Format;
@@ -8,11 +9,9 @@ use eframe::egui;
 
 impl ImageCompressionApp {
     pub(super) fn ui_files(&mut self, ui: &mut egui::Ui, busy: bool) {
-        ui.group(|ui| {
-            ui.set_width(ui.available_width());
-
+        card(ui, |ui| {
             ui.horizontal(|ui| {
-                ui.strong(format!("入力ファイル（{}）", self.files.len()));
+                section_title(ui, format!("入力ファイル（{}）", self.files.len()));
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                     if ui.add_enabled(!busy, egui::Button::new("クリア")).clicked() {
                         self.files.clear();
@@ -77,9 +76,8 @@ impl ImageCompressionApp {
     }
 
     pub(super) fn ui_settings(&mut self, ui: &mut egui::Ui) {
-        ui.group(|ui| {
-            ui.set_width(ui.available_width());
-            ui.strong("設定");
+        card(ui, |ui| {
+            section_title(ui, "設定");
             egui::Grid::new("settings")
                 .num_columns(2)
                 .spacing([16.0, 8.0])
@@ -127,9 +125,8 @@ impl ImageCompressionApp {
     }
 
     pub(super) fn ui_output(&mut self, ui: &mut egui::Ui, busy: bool) {
-        ui.group(|ui| {
-            ui.set_width(ui.available_width());
-            ui.strong("出力");
+        card(ui, |ui| {
+            section_title(ui, "出力");
             ui.horizontal(|ui| {
                 if ui
                     .add_enabled(!busy, egui::Button::new("出力先を選択"))
@@ -158,9 +155,10 @@ impl ImageCompressionApp {
         } else {
             format!("圧縮する（{}ファイル）", self.files.len())
         };
-        let button = egui::Button::new(egui::RichText::new(label).size(16.0).strong())
-            .min_size(egui::vec2(ui.available_width(), 36.0));
-        if ui.add_enabled(ready, button).clicked() {
+        if ui
+            .add_enabled(ready, theme::primary_button(label, ui.available_width()))
+            .clicked()
+        {
             self.start_compress(ui.ctx());
         }
 
@@ -202,8 +200,12 @@ impl ImageCompressionApp {
         }
 
         ui.add_space(8.0);
-        ui.strong("結果");
-        let ok_color = egui::Color32::from_rgb(90, 180, 90);
+        card(ui, |ui| self.ui_results_table(ui));
+    }
+
+    fn ui_results_table(&self, ui: &mut egui::Ui) {
+        section_title(ui, "結果");
+        let ok_color = theme::SUCCESS;
         let err_color = ui.visuals().error_fg_color;
         let warn_color = ui.visuals().warn_fg_color;
 

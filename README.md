@@ -1,8 +1,8 @@
-# Image-compression
+# Shibori
 
 English | [日本語](README.ja.md)
 
-A command-line tool written in Rust for compressing and resizing images. (A GUI version is planned.)
+A tool written in Rust for compressing and resizing images. Run it without arguments to open the GUI, or with arguments to use it as a command-line tool. The name comes from the Japanese word *shiboru* ("to squeeze"). The command is `imgc`.
 
 ## Features
 

@@ -3,6 +3,7 @@
 mod fonts;
 mod naming;
 mod panels;
+mod theme;
 mod units;
 mod worker;
 
@@ -13,6 +14,7 @@ use std::path::PathBuf;
 use std::sync::mpsc;
 use worker::FileResult;
 
+const APP_NAME: &str = "Shibori";
 const EMPTY_MESSAGE: &str = "画像をドロップするか、ファイルを選択してください";
 
 #[derive(PartialEq, Clone, Copy)]
@@ -100,7 +102,10 @@ impl eframe::App for ImageCompressionApp {
                 .id_salt("main")
                 .auto_shrink([false, false])
                 .show(ui, |ui| {
-                    ui.heading("画像圧縮ツール");
+                    ui.horizontal(|ui| {
+                        ui.heading(egui::RichText::new(APP_NAME).color(theme::BLUE).strong());
+                        ui.weak("画像圧縮ツール");
+                    });
                     ui.add_space(4.0);
                     self.ui_files(ui, busy);
                     ui.add_space(6.0);
@@ -135,10 +140,11 @@ pub fn run() -> eframe::Result {
         ..Default::default()
     };
     eframe::run_native(
-        "imgc",
+        APP_NAME,
         options,
         Box::new(|cc| {
             fonts::setup(&cc.egui_ctx);
+            theme::setup(&cc.egui_ctx);
             Ok(Box::new(ImageCompressionApp::new()))
         }),
     )
