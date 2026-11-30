@@ -354,34 +354,31 @@ fn compress_one(input: &Path, output: &Path, settings: &Settings) -> String {
     }
 }
 
+/// 埋め込む日本語フォント（Noto Sans JP Regular, SIL Open Font License 1.1）
+/// ビルド時にファイルの中身が実行ファイルに取り込まれる。ライセンスは assets/fonts/OFL.txt
+const JP_FONT: &[u8] = include_bytes!("../assets/fonts/NotoSansJP-Regular.otf");
+
 /// 日本語フォントを読み込む
 fn setup_fonts(ctx: &egui::Context) {
     let mut fonts = egui::FontDefinitions::default();
 
-    // OS ごとに日本語フォントがありそうな場所。見つかった最初の1つを使う
-    let candidates = [
-        "/usr/share/fonts/opentype/ipaexfont-gothic/ipaexg.ttf", // Linux（今の環境）
-        "C:\\Windows\\Fonts\\meiryo.ttc",                        // Windows
-        "/System/Library/Fonts/ヒラギノ角ゴシック W3.ttc",       // Mac
-    ];
-    for path in candidates {
-        if let Ok(bytes) = std::fs::read(path) {
-            fonts
-                .font_data
-                .insert("jp".to_owned(), Arc::new(egui::FontData::from_owned(bytes)));
-            fonts
-                .families
-                .get_mut(&egui::FontFamily::Proportional)
-                .unwrap()
-                .push("jp".to_owned());
-            fonts
-                .families
-                .get_mut(&egui::FontFamily::Monospace)
-                .unwrap()
-                .push("jp".to_owned());
-            break;
-        }
-    }
+    // 実行ファイルに埋め込んだ Noto Sans JP を使う（どの OS・Web でも同じように表示できる）
+    fonts
+        .font_data
+        .insert("jp".to_owned(), Arc::new(egui::FontData::from_static(JP_FONT)));
+
+    // egui 標準のフォント（英数字・記号）で表せない文字を、Noto Sans JP で表示する
+    fonts
+        .families
+        .get_mut(&egui::FontFamily::Proportional)
+        .unwrap()
+        .push("jp".to_owned());
+    fonts
+        .families
+        .get_mut(&egui::FontFamily::Monospace)
+        .unwrap()
+        .push("jp".to_owned());
+
     ctx.set_fonts(fonts);
 }
 

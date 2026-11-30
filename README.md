@@ -78,3 +78,7 @@ A 4000×3000 photo (1.1MB JPEG) resized so the longer side is 1920px:
 | AVIF   | 252KB | 78%       |
 
 AVIF produces the smallest files, but encoding takes a few seconds.
+
+## License
+
+The GUI embeds [Noto Sans JP](https://github.com/notofonts/noto-cjk) (SIL Open Font License 1.1) in the executable to display Japanese text. See [assets/fonts/OFL.txt](assets/fonts/OFL.txt) for the license text.

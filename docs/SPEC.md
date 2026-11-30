@@ -189,13 +189,12 @@ photo.jpg → [ photo ] .webp
 
 ### 日本語フォント
 
-起動時に次の順で探し、最初に見つかったものを使う。
+**Noto Sans JP（Regular）を実行ファイルに埋め込んで使う**（`include_bytes!`）。OS にインストールされたフォントには依存しないので、どの環境でも同じ見た目で日本語を表示できる。将来の Web 版（WASM）でもそのまま使える。
 
-1. `/usr/share/fonts/opentype/ipaexfont-gothic/ipaexg.ttf`（Linux）
-2. `C:\Windows\Fonts\meiryo.ttc`（Windows）
-3. `/System/Library/Fonts/ヒラギノ角ゴシック W3.ttc`（Mac）
-
-どれもない場合、日本語は表示できない（□ になる）。
+- ファイル：`assets/fonts/NotoSansJP-Regular.otf`（約 4.5MB）
+- 入手元：[notofonts/noto-cjk](https://github.com/notofonts/noto-cjk)（`Sans/SubsetOTF/JP/`）
+- ライセンス：SIL Open Font License 1.1（`assets/fonts/OFL.txt`）。実行ファイルを配布するときは、このライセンス文も一緒に配布する
+- egui 標準のフォントを優先し、標準のフォントで表せない文字（日本語など）を Noto Sans JP で表示する
 
 ## 既知の制限
 

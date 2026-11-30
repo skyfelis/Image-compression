@@ -78,3 +78,7 @@ JPEG / PNG / WebP / GIF / BMP / TIFF / AVIF など
 | AVIF | 252KB  | 78%    |
 
 AVIF は最も小さくなりますが、変換に数秒かかります。
+
+## ライセンス
+
+GUI の日本語表示に、[Noto Sans JP](https://github.com/notofonts/noto-cjk)（SIL Open Font License 1.1）を実行ファイルに埋め込んで使っています。ライセンス文は [assets/fonts/OFL.txt](assets/fonts/OFL.txt) にあります。
