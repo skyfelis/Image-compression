@@ -1,17 +1,17 @@
-mod compress; // compress.rs を読み込む
+//! 引数なしなら GUI、ありなら CLI（仕様は docs/SPEC.md の「CLI」）
+
+mod compress;
 mod gui;
-use compress::Settings;
-use compress::format_from_path; // 短い名前で使えるようにする
+
+use compress::{Settings, format_from_path};
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
-    // 引数を Vec<String> に集める。args[0] はプログラム名
     let args: Vec<String> = std::env::args().collect();
     if args.len() == 1 {
         gui::run()?;
         return Ok(());
     }
     if args.len() < 3 {
-        // eprintln! はエラー出力（stderr）に書く
         eprintln!("使い方: imgc <入力> <出力> [最大サイズ] [品質]");
         eprintln!("  最大サイズ: 長辺の最大ピクセル数。0 または省略でリサイズしない");
         eprintln!("  品質: 1〜100。省略すると 80");
@@ -20,8 +20,6 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let input = &args[1];
     let output = &args[2];
 
-    // 文字列 → 数値の変換は CLI 側の仕事
-    // 最大サイズ：省略または 0 ならリサイズしない（品質だけ指定したいときは 0 を入れる）
     let max_size = match args.get(3) {
         Some(s) => match s.parse::<u32>()? {
             0 => None,
@@ -30,8 +28,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         None => None,
     };
 
-    // 品質：省略なら 80。範囲外はエラー
-    // （u8 で読むと 300 などが「数値が大きすぎる」という分かりにくいエラーになるので、u32 で読んでから範囲を確かめる）
+    // u8 で読むと 300 などが「数値が大きすぎる」という分かりにくいエラーになるので、u32 で読んでから範囲を確かめる
     let quality = match args.get(4) {
         Some(s) => s.parse::<u32>()?,
         None => 80,
@@ -39,11 +36,10 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     if !(1..=100).contains(&quality) {
         return Err("品質は 1〜100 で指定してください".into());
     }
-    let quality = quality as u8;
 
     let settings = Settings {
         format: format_from_path(output).ok_or("対応していない拡張子です")?,
-        quality,
+        quality: quality as u8,
         max_size,
     };
 

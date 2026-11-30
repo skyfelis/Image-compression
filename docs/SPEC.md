@@ -11,7 +11,14 @@
 | --- | --- |
 | `src/main.rs` | 起動時の振り分けと CLI（引数の解析・結果の表示） |
 | `src/compress.rs` | 圧縮処理の本体。CLI と GUI の両方から使う |
-| `src/gui.rs` | GUI（eframe / egui） |
+| `src/gui/mod.rs` | GUI の状態（`ImageCompressionApp`）・起動・画面全体の組み立て |
+| `src/gui/panels.rs` | 画面の各パーツ（入力ファイル・設定・出力・圧縮ボタン・結果） |
+| `src/gui/worker.rs` | 圧縮を別スレッドで実行し、結果を受け取る |
+| `src/gui/naming.rs` | 出力先フォルダとファイル名の決め方 |
+| `src/gui/units.rs` | サイズ・削減率の表示用の計算 |
+| `src/gui/fonts.rs` | 埋め込んだ日本語フォントの設定 |
+
+`compress.rs`・`gui/naming.rs`・`gui/units.rs` にはユニットテストがある（`cargo test`）。
 
 ## 圧縮処理（`compress::compress`）
 

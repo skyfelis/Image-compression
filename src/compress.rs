@@ -1,11 +1,12 @@
-use image::GenericImageView;
+//! 圧縮処理の本体。CLI と GUI の両方から使う（仕様は docs/SPEC.md の「圧縮処理」）
+
 use image::codecs::avif::AvifEncoder;
 use image::codecs::jpeg::JpegEncoder;
-use image::{Rgb, RgbImage};
-use oxipng;
-use std::fs::File; // ← ファイル先頭の use に追加
+use image::{GenericImageView, Rgb, RgbImage};
+use std::fs::File;
 use std::io::Write;
 use std::path::Path;
+
 #[derive(Debug, PartialEq, Clone, Copy, Eq, Hash)]
 pub enum Format {
     Jpeg,
@@ -15,7 +16,6 @@ pub enum Format {
 }
 
 impl Format {
-    /// 出力ファイルの拡張子
     pub fn extension(&self) -> &'static str {
         match self {
             Format::Jpeg => "jpg",
@@ -38,6 +38,7 @@ pub struct Outcome {
     pub kept_original: bool,
 }
 
+/// 拡張子から形式を決める（大文字小文字は区別しない）
 pub fn format_from_path(path: &str) -> Option<Format> {
     let ext = Path::new(path).extension()?.to_str()?.to_lowercase();
     match ext.as_str() {
@@ -49,15 +50,13 @@ pub fn format_from_path(path: &str) -> Option<Format> {
     }
 }
 
-/// 透明部分を白背景に合成して RGB 画像にする
-pub fn flatten_on_white(img: &image::DynamicImage) -> RgbImage {
+/// 透明部分を白背景に合成する。`to_rgb8()` はアルファを捨てるだけで、透明部分が黒くなるため
+fn flatten_on_white(img: &image::DynamicImage) -> RgbImage {
     let rgba = img.to_rgba8();
     let (w, h) = rgba.dimensions();
-    let mut out = RgbImage::new(w, h); // 真っ黒の新しい画像
-
-    // enumerate_pixels() は (x, y, &ピクセル) を順番に返す
+    let mut out = RgbImage::new(w, h);
     for (x, y, px) in rgba.enumerate_pixels() {
-        let [r, g, b, a] = px.0; // px.0 は [u8; 4] の配列
+        let [r, g, b, a] = px.0;
         let alpha = a as f32 / 255.0;
         let blend = |c: u8| -> u8 { (c as f32 * alpha + 255.0 * (1.0 - alpha)).round() as u8 };
         out.put_pixel(x, y, Rgb([blend(r), blend(g), blend(b)]));
@@ -70,10 +69,8 @@ pub fn compress(
     output: &str,
     settings: &Settings,
 ) -> Result<Outcome, Box<dyn std::error::Error>> {
-    // ← 手順3でここに中身を入れる
     let mut img = image::open(input)?;
     let mut resized = false;
-    let mut kept_original = false;
 
     if let Some(max) = settings.max_size {
         let (width, height) = img.dimensions();
@@ -82,31 +79,26 @@ pub fn compress(
             resized = true;
         }
     }
+
     match settings.format {
         Format::Jpeg => {
-            // 今の 24〜27行目をそのまま中に入れる
             let rgb = flatten_on_white(&img);
             let mut file = File::create(output)?;
-            let mut encoder = JpegEncoder::new_with_quality(&mut file, settings.quality);
-            encoder.encode_image(&rgb)?;
+            JpegEncoder::new_with_quality(&mut file, settings.quality).encode_image(&rgb)?;
         }
         Format::Png => {
-            // ① メモリ上に PNG を書き出す
+            // oxipng はバイト列を受け取るので、いったんメモリ上に PNG を書き出す
             let mut buf: Vec<u8> = Vec::new();
             img.write_to(&mut std::io::Cursor::new(&mut buf), image::ImageFormat::Png)?;
-
-            // ② TODO: oxipng で最適化（optimize_from_memory と Options::from_preset）
             let optimized = oxipng::optimize_from_memory(&buf, &oxipng::Options::from_preset(3))?;
-
-            // ③ TODO: ファイルに書き込む（ヒント: std::fs::write(パス, &バイト列)?）
             std::fs::write(output, &optimized)?;
         }
         Format::Webp => {
+            // image クレートの WebP は可逆のみなので、非可逆の webp クレートを使う
             let rgba = img.to_rgba8();
-            let mut file = File::create(output)?;
             let encoder = webp::Encoder::from_rgba(&rgba, rgba.width(), rgba.height());
-            let webp_data = encoder.encode(settings.quality as f32); // 80% 品質でエンコード
-            file.write_all(&webp_data)?;
+            let webp_data = encoder.encode(settings.quality as f32);
+            File::create(output)?.write_all(&webp_data)?;
         }
         Format::Avif => {
             let file = File::create(output)?;
@@ -117,9 +109,10 @@ pub fn compress(
 
     let before = std::fs::metadata(input)?.len();
     let mut after = std::fs::metadata(output)?.len();
-    if (after > before) && !resized && (format_from_path(input) == Some(settings.format)) {
-        std::fs::copy(input, output)?; // 元のほうが小さい場合はコピーする
-        after = std::fs::metadata(output)?.len(); // コピー後のサイズを再取得
+    let mut kept_original = false;
+    if after > before && !resized && format_from_path(input) == Some(settings.format) {
+        std::fs::copy(input, output)?;
+        after = std::fs::metadata(output)?.len();
         kept_original = true;
     }
 
@@ -128,4 +121,41 @@ pub fn compress(
         after,
         kept_original,
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use image::{DynamicImage, Rgba, RgbaImage};
+
+    #[test]
+    fn format_from_path_cases() {
+        assert_eq!(format_from_path("a.jpg"), Some(Format::Jpeg));
+        assert_eq!(format_from_path("a.JPEG"), Some(Format::Jpeg));
+        assert_eq!(format_from_path("dir/a.png"), Some(Format::Png));
+        assert_eq!(format_from_path("a.WebP"), Some(Format::Webp));
+        assert_eq!(format_from_path("a.avif"), Some(Format::Avif));
+        assert_eq!(format_from_path("a.gif"), None);
+        assert_eq!(format_from_path("noext"), None);
+    }
+
+    #[test]
+    fn extension_round_trips() {
+        for f in [Format::Jpeg, Format::Png, Format::Webp, Format::Avif] {
+            let name = format!("x.{}", f.extension());
+            assert_eq!(format_from_path(&name), Some(f));
+        }
+    }
+
+    #[test]
+    fn flatten_on_white_blends_alpha() {
+        let mut img = RgbaImage::new(3, 1);
+        img.put_pixel(0, 0, Rgba([0, 0, 0, 0])); // 透明な黒 → 白
+        img.put_pixel(1, 0, Rgba([10, 20, 30, 255])); // 不透明 → そのまま
+        img.put_pixel(2, 0, Rgba([0, 0, 0, 128])); // 半透明の黒 → 灰色
+        let out = flatten_on_white(&DynamicImage::ImageRgba8(img));
+        assert_eq!(out.get_pixel(0, 0), &Rgb([255, 255, 255]));
+        assert_eq!(out.get_pixel(1, 0), &Rgb([10, 20, 30]));
+        assert_eq!(out.get_pixel(2, 0), &Rgb([127, 127, 127]));
+    }
 }
