@@ -265,5 +265,5 @@ GitHub Actions（`.github/workflows/build.yml`）で、`main` への push・`v*`
 - **WSL での GUI**（環境の制約。コードでは対応しない）
   - 通常どおり `cargo run --release`（Wayland）で起動する
   - `WAYLAND_DISPLAY= cargo run --release` で X11 を使うと、ウィンドウの上でマウスカーソルが表示されなくなる（WSLg の XWayland 経由の不具合と思われる。カーソルのテーマやサイズを指定しても直らない）。Wayland で起動できない環境でだけ使う
-  - Windows のエクスプローラーからのドラッグ&ドロップは届かない（Wayland・X11 の両方で確認）。WSLg が Windows との間のドラッグ&ドロップに対応していないため。「ファイルを選択」を使う
+  - Windows のエクスプローラーからのドラッグ&ドロップは届かない（Wayland・X11 の両方で確認）。WSLg が Windows との間のドラッグ&ドロップに対応していないため。「ファイルを選択」を使う。Windows 版（`imgc.exe`）を Windows で直接起動すれば、ドラッグ&ドロップできる（確認済み）
   - GPU を使った描画ができず、起動時に `libEGL warning` や `MESA: error: ZINK: failed to choose pdev` が出る。CPU での描画に切り替わって動くので問題はない。`LIBGL_ALWAYS_SOFTWARE=1` を付けて起動すると、これらの警告はほぼ出なくなる
