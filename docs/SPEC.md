@@ -200,5 +200,6 @@ photo.jpg → [ photo ] .webp
 ## 既知の制限
 
 - **WSL での GUI**（環境の制約。コードでは対応しない）
-  - Wayland だと起動に失敗することがある。`WAYLAND_DISPLAY= cargo run --release` で X11 を使うと起動できる
-  - Windows のエクスプローラーからのドラッグ&ドロップは届かない。「ファイルを選択」を使う
+  - 通常どおり `cargo run --release`（Wayland）で起動する
+  - `WAYLAND_DISPLAY= cargo run --release` で X11 を使うと、ウィンドウの上でマウスカーソルが表示されなくなる（WSLg の XWayland 経由の不具合と思われる。カーソルのテーマやサイズを指定しても直らない）。Wayland で起動できない環境でだけ使う
+  - Windows のエクスプローラーからのドラッグ&ドロップは届かない（X11 で確認）。「ファイルを選択」を使う
