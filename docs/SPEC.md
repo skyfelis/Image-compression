@@ -252,7 +252,8 @@ GitHub Actions（`.github/workflows/build.yml`）で、`main` への push・`v*`
 
 - Linux 版は、古い glibc の環境でも動くよう、あえて古めの Ubuntu でビルドする（ビルドした環境より古い glibc では起動できないため）。手元の新しい環境でビルドしたものは、配布には使わない
 - Mac は対象外
-- Windows では、`dav1d-sys` に任せると meson が静的ライブラリを `libdav1d.a` という名前で作り、Rust のリンカーが探す `dav1d.lib` と合わずにリンクに失敗する。そのため、ワークフローの中で dav1d 1.5.0 を先にリリース設定でビルドし、`dav1d.lib` という名前でコピーしてから、`SYSTEM_DEPS_DAV1D_BUILD_INTERNAL=never`・`SYSTEM_DEPS_DAV1D_LINK=static`・`PKG_CONFIG_PATH` で見つけさせる（環境変数で設定した値は `.cargo/config.toml` の値より優先される）
+- Windows では、`dav1d-sys` に任せると meson が静的ライブラリを `libdav1d.a` という名前で作り、Rust のリンカーが探す `dav1d.lib` と合わずにリンクに失敗する。そのため、ワークフローの中で dav1d 1.5.5 を先にリリース設定でビルドし、`dav1d.lib` という名前でコピーしてから、`SYSTEM_DEPS_DAV1D_BUILD_INTERNAL=never`・`SYSTEM_DEPS_DAV1D_LINK=static`・`PKG_CONFIG_PATH` で見つけさせる（環境変数で設定した値は `.cargo/config.toml` の値より優先される）
+  - Windows だけ dav1d 1.5.5 を使うのは、1.5.0（`dav1d-sys` が使う版）が新しい MSVC でコンパイルできないため（`__has_include_next` が未定義。1.5.5 で修正済み）。どちらも API バージョンは 7.0 で、Rust 側の `dav1d` クレートはそのまま使える
 
 ### Windows 版の動き
 

@@ -44,15 +44,18 @@ jobs:
 
       # dav1d-sys に任せると、MSVC でも libdav1d.a という名前で作られ、
       # Rust のリンカーが探す dav1d.lib が見つからない。
-      # そのため Windows では先に自分でビルドし、dav1d.lib として置いてから pkg-config で見つけさせる
+      # そのため Windows では先に自分でビルドし、dav1d.lib として置いてから pkg-config で見つけさせる。
+      # 1.5.0 は新しい MSVC でコンパイルできない（__has_include_next 未定義）ので、修正済みの 1.5.5 を使う
       - name: Build dav1d (Windows)
         if: runner.os == 'Windows'
         shell: pwsh
         run: |
+          $ErrorActionPreference = "Stop"
+          $PSNativeCommandUseErrorActionPreference = $true
           $src = "$env:RUNNER_TEMP\dav1d-src"
           $build = "$env:RUNNER_TEMP\dav1d-build"
           $prefix = "$env:RUNNER_TEMP\dav1d"
-          git clone --depth 1 -b 1.5.0 https://code.videolan.org/videolan/dav1d.git $src
+          git -c advice.detachedHead=false clone --depth 1 -b 1.5.5 https://code.videolan.org/videolan/dav1d.git $src
           meson setup $build $src --buildtype release -Ddefault_library=static -Denable_tools=false -Denable_tests=false --prefix $prefix
           ninja -C $build
           meson install -C $build
