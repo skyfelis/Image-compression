@@ -47,7 +47,15 @@ impl ImageCompressionApp {
     /// 一覧の全ファイルを圧縮して、結果を self.results に入れる
     fn run_compress(&mut self, ctx: &egui::Context) {
         self.results.clear();
-        let out_dir = self.output_dir.clone().unwrap();
+        // 選んだフォルダの中の compressed/ に出力する
+        let out_dir = self.output_dir.clone().unwrap().join("compressed");
+
+        // フォルダがなければ作る。作れなかったら、エラーを表示して中止する
+        if let Err(e) = std::fs::create_dir_all(&out_dir) {
+            self.results.push(format!("出力フォルダを作れませんでした: {}", e));
+            return;
+        }
+
         let settings = Settings {
             format: self.format,
             quality: self.quality,
@@ -58,18 +66,17 @@ impl ImageCompressionApp {
             },
         };
 
-        // 実行した日時（全ファイル共通）
-        let stamp = chrono::Local::now().format("%Y%m%d-%H%M%S").to_string();
-
         // (入力パス, 出力パス) の組を、全ファイル分作る
         let mut jobs: Vec<(PathBuf, PathBuf)> = Vec::new();
         for input in &self.files {
             let stem = input.path.file_stem().unwrap().to_string_lossy();
             let name = match self.naming {
-                Naming::Auto => auto_name(&stem, settings.max_size, &stamp),
+                Naming::Auto => auto_name(&stem, settings.max_size),
                 Naming::Manual => input.name.clone(),
             };
-            let output = out_dir.join(format!("{}.{}", name, settings.format.extension()));
+            // 今回ほかのファイルが使う予定の出力パス
+            let taken: Vec<PathBuf> = jobs.iter().map(|(_, out)| out.clone()).collect();
+            let output = unique_path(&out_dir, &name, settings.format.extension(), &taken);
             jobs.push((input.path.clone(), output));
         }
 
@@ -136,6 +143,10 @@ impl eframe::App for ImageCompressionApp {
                                     .into_owned(),
                             );
                             ui.label("→");
+                            let error = name_error(&p.name);
+                            if let Some(err) = error {
+                                ui.label(err);
+                            }
                             ui.text_edit_singleline(&mut p.name); // 1行の入力欄
                             ui.label(format!(".{}", ext));
                         });
@@ -195,7 +206,10 @@ impl eframe::App for ImageCompressionApp {
             });
 
             let busy = self.receiver.is_some();
-            let ready = !busy && !self.files.is_empty() && self.output_dir.is_some();
+            // 自動なら常に OK。手動なら、全部の名前にエラーがないときだけ OK
+            let names_ok = self.naming == Naming::Auto
+                || self.files.iter().all(|f| name_error(&f.name).is_none());
+            let ready = !busy && !self.files.is_empty() && self.output_dir.is_some() && names_ok;
             if ui.add_enabled(ready, egui::Button::new("圧縮")).clicked() {
                 self.run_compress(ui.ctx());
             }
@@ -231,12 +245,45 @@ impl eframe::App for ImageCompressionApp {
     }
 }
 
-/// 自動リネームのファイル名（拡張子なし）を作る
-fn auto_name(stem: &str, max_size: Option<u32>, stamp: &str) -> String {
-    match max_size {
-        Some(size) => format!("{}_compressed_{}px_{}", stem, size, stamp),
-        None => format!("{}_compressed_{}", stem, stamp),
+/// 手動リネームの名前をチェックする。問題がなければ None、あればエラーメッセージを返す
+fn name_error(name: &str) -> Option<&'static str> {
+    // チェック1：空（または空白だけ）
+    if name.trim().is_empty() {
+        return Some("名前が空です");
     }
+
+    // チェック2：使えない文字が1つでもあるか
+    if name
+        .chars()
+        .any(|c| matches!(c, '\\' | '/' | ':' | '*' | '?' | '"' | '<' | '>' | '|'))
+    {
+        return Some("使えない文字があります: \\ / : * ? \" < > |");
+    }
+
+    None
+}
+
+/// 自動リネームのファイル名（拡張子なし）を作る
+/// 例: auto_name("photo", Some(1920)) → "photo_1920px"
+///     auto_name("photo", None)       → "photo"
+fn auto_name(stem: &str, max_size: Option<u32>) -> String {
+    match max_size {
+        Some(size) => format!("{}_{}px", stem, size),
+        None => stem.to_string(),
+    }
+}
+
+/// 出力パスを決める。同じ名前がすでにあれば _1, _2 … を付ける
+/// taken は「今回の実行で、ほかのファイルが使うと決まったパス」
+/// （まだ保存されていないので exists() では気づけないため、別にチェックする）
+fn unique_path(dir: &Path, name: &str, ext: &str, taken: &[PathBuf]) -> PathBuf {
+    let mut path = dir.join(format!("{}.{}", name, ext));
+    let mut n = 1;
+    while path.exists() || taken.contains(&path) {
+        path = dir.join(format!("{}_{}.{}", name, n, ext));
+        n += 1;
+    }
+    path
 }
 
 /// 1ファイルを圧縮して、結果の文字列を返す（self を使わない）

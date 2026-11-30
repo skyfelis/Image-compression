@@ -4,7 +4,6 @@ version = "0.1.0"
 edition = "2024"
 
 [dependencies]
-chrono = "0.4.45"
 eframe = "0.37.0"
 egui-file-dialog = "0.16.0"
 image = "0.25.10"
