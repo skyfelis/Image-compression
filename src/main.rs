@@ -1,5 +1,8 @@
 //! 引数なしなら GUI、ありなら CLI（仕様は docs/SPEC.md の「CLI」）
 
+// Windows で GUI として起動したとき、後ろにコンソール画面が開かないようにする
+#![cfg_attr(windows, windows_subsystem = "windows")]
+
 mod compress;
 mod gui;
 
@@ -11,6 +14,15 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         gui::run()?;
         return Ok(());
     }
+
+    // windows_subsystem = "windows" だと標準出力がどこにもつながらないので、
+    // CLI として使うときは起動元のコンソールにつなぎ直す
+    #[cfg(windows)]
+    unsafe {
+        use windows_sys::Win32::System::Console::{ATTACH_PARENT_PROCESS, AttachConsole};
+        AttachConsole(ATTACH_PARENT_PROCESS);
+    }
+
     if args.len() < 3 {
         eprintln!("使い方: imgc <入力> <出力> [最大サイズ] [品質]");
         eprintln!("  最大サイズ: 長辺の最大ピクセル数。0 または省略でリサイズしない");

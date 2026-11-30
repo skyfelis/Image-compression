@@ -75,7 +75,7 @@ CLI・GUI 共通。入力パス・出力パス・設定（`Settings`）を受け
 
 JPEG / PNG / WebP / GIF / BMP / TIFF など、`image` クレートが読める形式。
 
-AVIF の読み込みは feature `avif-input`（既定で有効）で切り替える。有効にするとシステムの libdav1d が必要になる。`--no-default-features` でビルドすると AVIF は読み込めない（書き出しはできる）。
+AVIF の読み込みは feature `avif-input`（既定で有効）で切り替える。`--no-default-features` でビルドすると AVIF は読み込めない（書き出しはできる）。
 
 ## CLI
 
@@ -226,6 +226,37 @@ photo.jpg → [ photo ] .webp
 - 入手元：[notofonts/noto-cjk](https://github.com/notofonts/noto-cjk)（`Sans/SubsetOTF/JP/`）
 - ライセンス：SIL Open Font License 1.1（`assets/fonts/OFL.txt`）。実行ファイルを配布するときは、このライセンス文も一緒に配布する
 - egui 標準のフォントを優先し、標準のフォントで表せない文字（日本語など）を Noto Sans JP で表示する
+
+## ビルドと配布
+
+### 静的な組み込み
+
+実行ファイルが OS にインストールされたライブラリに頼らず起動できるよう、ネイティブのライブラリは実行ファイルに組み込む。
+
+| ライブラリ | 用途 | 組み込み方 |
+| --- | --- | --- |
+| libwebp | WebP の書き出し | `webp` クレートがビルド時に C のソースからビルドする |
+| dav1d | AVIF の読み込み | `.cargo/config.toml` の `SYSTEM_DEPS_DAV1D_BUILD_INTERNAL=always` により、ビルド時に dav1d 1.5.0 のソースを取得して meson・ninja・nasm で静的ライブラリを作る |
+| 日本語フォント | GUI の表示 | `include_bytes!` で埋め込む |
+
+Linux の実行ファイルが実行時に必要とするのは `libc` `libm` `libgcc_s` だけ。GUI の表示に使う X11・Wayland・OpenGL のライブラリは、起動時に OS から探して読み込む。
+
+### 対象 OS と自動ビルド
+
+GitHub Actions（`.github/workflows/build.yml`）で、`main` への push・`v*` タグ・プルリクエストのたびにビルドとテストを行い、実行ファイルを Artifacts としてダウンロードできるようにする。
+
+| 対象 | ビルドする環境 | Artifact 名 | 中身 |
+| --- | --- | --- | --- |
+| Linux x86_64 | Ubuntu 22.04 | `shibori-linux-x86_64` | `imgc`・`OFL.txt`・README |
+| Windows x86_64 | Windows（MSVC） | `shibori-windows-x86_64` | `imgc.exe`・`OFL.txt`・README |
+
+- Linux 版は、古い glibc の環境でも動くよう、あえて古めの Ubuntu でビルドする（ビルドした環境より古い glibc では起動できないため）。手元の新しい環境でビルドしたものは、配布には使わない
+- Mac は対象外
+
+### Windows 版の動き
+
+- GUI として起動したとき（引数なし）、後ろにコンソール画面を開かない（`windows_subsystem = "windows"`）
+- CLI として使うとき（引数あり）は、起動元のコマンドプロンプトや PowerShell の画面に結果を出す。ただし、Windows の仕組み上、コマンドの終了を待たずにプロンプトが先に表示され、結果がその後に出る
 
 ## 既知の制限
 

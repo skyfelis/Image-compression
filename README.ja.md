@@ -11,11 +11,18 @@
 - 透過画像を JPEG にすると、白背景に合成する
 - 同じ形式で変換して元より大きくなった場合は、元ファイルをそのまま使う
 
-## 必要なもの
+## ダウンロード
+
+GitHub の [Actions](../../actions) で、Linux 版と Windows 版を自動でビルドしています。最新の実行結果を開き、「Artifacts」から `shibori-linux-x86_64` または `shibori-windows-x86_64` をダウンロードしてください。
+
+実行ファイルには必要なライブラリと日本語フォントが組み込まれているので、そのまま起動できます。
+
+## ビルドに必要なもの
 
 - Rust（cargo）
-- C コンパイラ（gcc など）：WebP のエンコーダ（libwebp）のビルドに使います
-- libdav1d：AVIF の読み込みに使います（Ubuntu: sudo apt install libdav1d-dev）
+- C コンパイラ（Linux: gcc など、Windows: Visual Studio の C++ ビルドツール）：WebP（libwebp）と AVIF の読み込み（dav1d）のビルドに使います
+- meson・ninja・nasm・git：dav1d をソースからビルドして組み込むのに使います
+  - Ubuntu: `sudo apt install meson ninja-build nasm git`
 
 ## ビルド
 
@@ -23,9 +30,9 @@
 cargo build --release
 ```
 
-libdav1d がない環境では `cargo build --release --no-default-features` で、AVIF 入力なしでビルドできます
+初回は dav1d のソースを取得してビルドするので、数分かかります。実行ファイルは `target/release/imgc` にできます。
 
-実行ファイルは `target/release/imgc` にできます。
+meson などを用意できない場合は、`cargo build --release --no-default-features` で AVIF の読み込みなしでビルドできます。
 
 ## 使い方
 

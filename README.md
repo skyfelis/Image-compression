@@ -11,11 +11,18 @@ A tool written in Rust for compressing and resizing images. Run it without argum
 - Flattens transparent images onto a white background when converting to JPEG
 - When converting to the same format would make the file larger, the original file is kept as-is
 
-## Requirements
+## Download
+
+Linux and Windows builds are created automatically by GitHub [Actions](../../actions). Open the latest run and download `shibori-linux-x86_64` or `shibori-windows-x86_64` from "Artifacts".
+
+The required libraries and the Japanese font are built into the executable, so it runs as is.
+
+## Build requirements
 
 - Rust (cargo)
-- A C compiler (e.g. gcc), used to build the WebP encoder (libwebp)
-- libdav1d, used to read AVIF images (Ubuntu: `sudo apt install libdav1d-dev`)
+- A C compiler (Linux: e.g. gcc, Windows: Visual Studio C++ build tools), used to build WebP (libwebp) and the AVIF decoder (dav1d)
+- meson, ninja, nasm and git, used to build dav1d from source and link it in
+  - Ubuntu: `sudo apt install meson ninja-build nasm git`
 
 ## Build
 
@@ -23,9 +30,9 @@ A tool written in Rust for compressing and resizing images. Run it without argum
 cargo build --release
 ```
 
-If libdav1d is not available, you can build without AVIF input using `cargo build --release --no-default-features`.
+The first build fetches and builds the dav1d source, so it takes a few minutes. The executable is created at `target/release/imgc`.
 
-The executable is created at `target/release/imgc`.
+If you cannot install meson and the other tools, build without AVIF input using `cargo build --release --no-default-features`.
 
 ## Usage
 
