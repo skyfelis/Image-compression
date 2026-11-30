@@ -8,6 +8,7 @@ const BLUE_LIGHT: Color32 = Color32::from_rgb(219, 234, 254);
 const BLUE_PALE: Color32 = Color32::from_rgb(239, 246, 255);
 const BACKGROUND: Color32 = Color32::from_rgb(241, 245, 249);
 const BORDER: Color32 = Color32::from_rgb(203, 213, 225);
+const TRACK: Color32 = Color32::from_rgb(226, 232, 240);
 const TEXT: Color32 = Color32::from_rgb(30, 41, 59);
 pub(super) const SUCCESS: Color32 = Color32::from_rgb(22, 163, 74);
 
@@ -27,13 +28,15 @@ pub(super) fn setup(ctx: &egui::Context) {
     // プログレスバー・スライダーの塗り・テキストの選択範囲に使われる
     v.selection.bg_fill = BLUE;
     v.selection.stroke = Stroke::new(1.0, Color32::WHITE);
+    v.slider_trailing_fill = true;
 
     let w = &mut v.widgets;
     w.noninteractive.bg_stroke = Stroke::new(1.0, BORDER);
     w.noninteractive.fg_stroke = Stroke::new(1.0, TEXT);
 
     w.inactive.weak_bg_fill = Color32::WHITE;
-    w.inactive.bg_fill = Color32::WHITE;
+    // スライダーのレールにも使われるので、白いカードの上で見えるよう白にしない
+    w.inactive.bg_fill = TRACK;
     w.inactive.bg_stroke = Stroke::new(1.0, BORDER);
     w.inactive.fg_stroke = Stroke::new(1.0, TEXT);
 
