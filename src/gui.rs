@@ -70,8 +70,16 @@ impl ImageCompressionApp {
         let mut jobs: Vec<(PathBuf, PathBuf)> = Vec::new();
         for input in &self.files {
             let stem = input.path.file_stem().unwrap().to_string_lossy();
+            // 実際に縮小される場合だけ、最大サイズを名前に入れる
+            // （image_dimensions はヘッダーだけ読むので速い）
+            let resize_to = settings.max_size.filter(|&max| {
+                match image::image_dimensions(&input.path) {
+                    Ok((w, h)) => w > max || h > max,
+                    Err(_) => false,
+                }
+            });
             let name = match self.naming {
-                Naming::Auto => auto_name(&stem, settings.max_size),
+                Naming::Auto => auto_name(&stem, resize_to),
                 Naming::Manual => input.name.clone(),
             };
             // 今回ほかのファイルが使う予定の出力パス
@@ -114,15 +122,20 @@ impl eframe::App for ImageCompressionApp {
         if finished {
             self.receiver = None;
         }
+        // 処理中かどうか（処理中は一覧や出力先を変えられないようにする）
+        let busy = self.receiver.is_some();
+
         let dropped = ui.ctx().input(|i| i.raw.dropped_files.clone());
-        for f in dropped {
-            self.add_file(f.path().to_path_buf());
+        if !busy {
+            for f in dropped {
+                self.add_file(f.path().to_path_buf());
+            }
         }
 
         egui::CentralPanel::default().show(ui, |ui| {
             ui.heading("画像圧縮ツール");
             ui.label(&self.message);
-            if ui.button("ファイルを選択").clicked() {
+            if ui.add_enabled(!busy, egui::Button::new("ファイルを選択")).clicked() {
                 self.dialog.pick_multiple();
             }
 
@@ -143,18 +156,17 @@ impl eframe::App for ImageCompressionApp {
                                     .into_owned(),
                             );
                             ui.label("→");
-                            let error = name_error(&p.name);
-                            if let Some(err) = error {
-                                ui.label(err);
-                            }
                             ui.text_edit_singleline(&mut p.name); // 1行の入力欄
                             ui.label(format!(".{}", ext));
+                            if let Some(err) = name_error(&p.name) {
+                                ui.colored_label(egui::Color32::RED, err);
+                            }
                         });
                     }
                 }
             }
 
-            if ui.button("クリア").clicked() {
+            if ui.add_enabled(!busy, egui::Button::new("クリア")).clicked() {
                 self.files.clear();
             }
 
@@ -163,7 +175,6 @@ impl eframe::App for ImageCompressionApp {
             ui.horizontal(|ui| {
                 ui.label("出力形式:");
                 ui.radio_value(&mut self.format, Format::Jpeg, "JPEG");
-                // TODO: Png・Webp・Avif の3つも同じように
                 ui.radio_value(&mut self.format, Format::Png, "PNG");
                 ui.radio_value(&mut self.format, Format::Webp, "WebP");
                 ui.radio_value(&mut self.format, Format::Avif, "AVIF");
@@ -192,7 +203,7 @@ impl eframe::App for ImageCompressionApp {
             ui.separator();
 
             ui.horizontal(|ui| {
-                if ui.button("出力先を選択").clicked() {
+                if ui.add_enabled(!busy, egui::Button::new("出力先を選択")).clicked() {
                     self.dir_dialog.pick_directory();
                 }
                 match &self.output_dir {
@@ -205,7 +216,6 @@ impl eframe::App for ImageCompressionApp {
                 }
             });
 
-            let busy = self.receiver.is_some();
             // 自動なら常に OK。手動なら、全部の名前にエラーがないときだけ OK
             let names_ok = self.naming == Naming::Auto
                 || self.files.iter().all(|f| name_error(&f.name).is_none());
@@ -252,22 +262,33 @@ fn name_error(name: &str) -> Option<&'static str> {
         return Some("名前が空です");
     }
 
-    // チェック2：使えない文字が1つでもあるか
-    if name
-        .chars()
-        .any(|c| matches!(c, '\\' | '/' | ':' | '*' | '?' | '"' | '<' | '>' | '|'))
-    {
+    // チェック2：使えない文字が1つでもあるか（改行などの制御文字も含む）
+    if name.chars().any(|c| {
+        c.is_control() || matches!(c, '\\' | '/' | ':' | '*' | '?' | '"' | '<' | '>' | '|')
+    }) {
         return Some("使えない文字があります: \\ / : * ? \" < > |");
+    }
+
+    // チェック3：Windows の予約名（CON, NUL, COM1 など）
+    // 「CON.backup」のように、最初の . より前が予約名でも使えない
+    let base = name.split('.').next().unwrap_or("").trim_end().to_ascii_uppercase();
+    let reserved = matches!(base.as_str(), "CON" | "PRN" | "AUX" | "NUL")
+        || ((base.starts_with("COM") || base.starts_with("LPT"))
+            && base.len() == 4
+            && matches!(base.as_bytes()[3], b'1'..=b'9'));
+    if reserved {
+        return Some("Windows で使えない名前です（CON, NUL, COM1 など）");
     }
 
     None
 }
 
 /// 自動リネームのファイル名（拡張子なし）を作る
+/// resize_to は「実際に縮小するときの最大サイズ」。縮小しないなら None
 /// 例: auto_name("photo", Some(1920)) → "photo_1920px"
 ///     auto_name("photo", None)       → "photo"
-fn auto_name(stem: &str, max_size: Option<u32>) -> String {
-    match max_size {
+fn auto_name(stem: &str, resize_to: Option<u32>) -> String {
+    match resize_to {
         Some(size) => format!("{}_{}px", stem, size),
         None => stem.to_string(),
     }
@@ -302,9 +323,14 @@ fn compress_one(input: &Path, output: &Path, settings: &Settings) -> String {
         Ok(outcome) => {
             let ratio =
                 100.0 * (outcome.before as f64 - outcome.after as f64) / outcome.before as f64;
+            let note = if outcome.kept_original {
+                "（元のほうが小さいので元のファイルを使用）"
+            } else {
+                ""
+            };
             format!(
-                "{} → {}: {} → {} バイト ({:.1}% 削減)",
-                name, out_name, outcome.before, outcome.after, ratio
+                "{} → {}: {} → {} バイト ({:.1}% 削減){}",
+                name, out_name, outcome.before, outcome.after, ratio, note
             )
         }
         Err(e) => format!("{}: エラー: {}", name, e),
@@ -326,8 +352,6 @@ fn setup_fonts(ctx: &egui::Context) {
             fonts
                 .font_data
                 .insert("jp".to_owned(), Arc::new(egui::FontData::from_owned(bytes)));
-            // TODO: fonts.families の Proportional と Monospace の両方に "jp" を追加する
-            //       ヒント: fonts.families.get_mut(&egui::FontFamily::Proportional).unwrap().push("jp".to_owned());
             fonts
                 .families
                 .get_mut(&egui::FontFamily::Proportional)
@@ -355,14 +379,18 @@ pub fn run() -> eframe::Result {
         options,
         Box::new(|cc| {
             setup_fonts(&cc.egui_ctx);
+
+            // ダイアログに表示する拡張子。AVIF は読み込めるビルドのときだけ
+            let mut extensions = vec!["jpg", "jpeg", "png", "webp", "gif", "bmp", "tiff"];
+            if cfg!(feature = "avif-input") {
+                extensions.push("avif");
+            }
+
             Ok(Box::new(ImageCompressionApp {
                 message: "画像をドロップしてください".to_owned(),
                 files: Vec::new(),
                 dialog: FileDialog::new()
-                    .add_file_filter_extensions(
-                        "画像",
-                        vec!["jpg", "jpeg", "png", "webp", "avif", "gif", "bmp", "tiff"],
-                    )
+                    .add_file_filter_extensions("画像", extensions)
                     .default_file_filter("画像"),
                 format: Format::Webp,
                 quality: 80,

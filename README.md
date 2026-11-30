@@ -30,10 +30,13 @@ The executable is created at `target/release/imgc`.
 ## Usage
 
 ```text
-imgc <input> <output> [max-size]
+imgc <input> <output> [max-size] [quality]
 ```
 
-`[ ]` marks an optional argument. If omitted, the image is not resized.
+`[ ]` marks an optional argument.
+
+- max-size: the maximum length of the longer side in pixels. Omit it or pass `0` to skip resizing
+- quality: 1–100. Defaults to 80 (not used for PNG)
 
 ```bash
 # Convert JPEG to WebP
@@ -44,6 +47,9 @@ imgc photo.jpg photo.avif 1920
 
 # Optimize a PNG
 imgc image.png image_min.png
+
+# Convert to WebP at quality 60 without resizing
+imgc photo.jpg photo.webp 0 60
 ```
 
 ## Supported formats

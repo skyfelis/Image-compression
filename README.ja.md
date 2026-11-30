@@ -30,10 +30,13 @@ libdav1d がない環境では `cargo build --release --no-default-features` で
 ## 使い方
 
 ```text
-imgc <入力> <出力> [最大サイズ]
+imgc <入力> <出力> [最大サイズ] [品質]
 ```
 
-`[ ]` は省略可能です。省略するとリサイズしません。
+`[ ]` は省略可能です。
+
+- 最大サイズ：長辺の最大ピクセル数。省略または `0` でリサイズしません
+- 品質：1〜100。省略すると 80 です（PNG では使いません）
 
 ```bash
 # JPEG を WebP に変換
@@ -44,6 +47,9 @@ imgc photo.jpg photo.avif 1920
 
 # PNG を最適化
 imgc image.png image_min.png
+
+# リサイズせず、品質 60 で WebP に変換
+imgc photo.jpg photo.webp 0 60
 ```
 
 ## 対応形式
