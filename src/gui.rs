@@ -1,9 +1,10 @@
 use crate::compress::{self, Format, Settings};
 use eframe::egui;
 use egui_file_dialog::FileDialog;
-use std::path::PathBuf;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
+use std::sync::mpsc;
+use std::thread;
 
 /// アプリの状態（画面に表示するデータ）を持つ構造体
 struct ImageCompressionApp {
@@ -17,6 +18,7 @@ struct ImageCompressionApp {
     output_dir: Option<PathBuf>,
     dir_dialog: FileDialog,
     results: Vec<String>,
+    receiver: Option<mpsc::Receiver<String>>,
 }
 
 impl ImageCompressionApp {
@@ -28,12 +30,9 @@ impl ImageCompressionApp {
     }
 
     /// 一覧の全ファイルを圧縮して、結果を self.results に入れる
-    fn run_compress(&mut self) {
+    fn run_compress(&mut self, ctx: &egui::Context) {
         self.results.clear();
-
-        // 出力フォルダ（ボタンが押せる時点で必ず Some なので unwrap して大丈夫）
         let out_dir = self.output_dir.clone().unwrap();
-
         let settings = Settings {
             format: self.format,
             quality: self.quality,
@@ -44,40 +43,19 @@ impl ImageCompressionApp {
             },
         };
 
-        for input in &self.files {
-            // 元のファイル名から拡張子を除いた部分（photo_large.jpg → photo_large）
-            let stem = input.file_stem().unwrap().to_string_lossy();
-            let mut output = out_dir.join(format!("{}.{}", stem, self.format.extension()));
+        let files = self.files.clone();
+        let ctx = ctx.clone();
 
-            // 元のファイルを上書きしてしまう場合は、名前に _compressed を付ける
-            if output == *input {
-                output = out_dir.join(format!("{}_compressed.{}", stem, self.format.extension()));
+        let (tx, rx) = mpsc::channel();
+        self.receiver = Some(rx);
+
+        thread::spawn(move || {
+            for input in &files {
+                let line = compress_one(input, &out_dir, &settings);
+                tx.send(line).ok();
+                ctx.request_repaint();
             }
-
-            // compress() は &str を受け取るので、パスを文字列に変換して渡す
-            let result = compress::compress(
-                &input.to_string_lossy(),
-                &output.to_string_lossy(),
-                &settings,
-            );
-
-            // 表示用のファイル名
-            let name = input.file_name().unwrap().to_string_lossy();
-
-            match result {
-                Ok(outcome) => {
-                    let ratio = 100.0 * (outcome.before as f64 - outcome.after as f64)
-                        / outcome.before as f64;
-                    self.results.push(format!(
-                        "{}: {} → {} バイト ({:.1}% 削減)",
-                        name, outcome.before, outcome.after, ratio
-                    ));
-                }
-                Err(e) => {
-                    self.results.push(format!("{}: エラー: {}", name, e));
-                }
-            }
-        }
+        });
     }
 }
 
@@ -85,6 +63,22 @@ impl ImageCompressionApp {
 impl eframe::App for ImageCompressionApp {
     /// 画面を描くたびに呼ばれる（1秒に何十回も呼ばれることがある）
     fn ui(&mut self, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
+        let mut finished = false;
+        if let Some(rx) = &self.receiver {
+            loop {
+                match rx.try_recv() {
+                    Ok(line) => self.results.push(line),
+                    Err(mpsc::TryRecvError::Empty) => break,
+                    Err(mpsc::TryRecvError::Disconnected) => {
+                        finished = true;
+                        break;
+                    }
+                }
+            }
+        }
+        if finished {
+            self.receiver = None;
+        }
         let dropped = ui.ctx().input(|i| i.raw.dropped_files.clone());
         for f in dropped {
             self.add_file(f.path().to_path_buf());
@@ -147,9 +141,21 @@ impl eframe::App for ImageCompressionApp {
                 }
             });
 
-            let ready = !self.files.is_empty() && self.output_dir.is_some();
+            let busy = self.receiver.is_some();
+            let ready = !busy && !self.files.is_empty() && self.output_dir.is_some();
             if ui.add_enabled(ready, egui::Button::new("圧縮")).clicked() {
-                self.run_compress();
+                self.run_compress(ui.ctx());
+            }
+
+            if busy {
+                ui.horizontal(|ui| {
+                    ui.spinner();
+                    ui.label(format!(
+                        "処理中… {}/{}",
+                        self.results.len(),
+                        self.files.len()
+                    ));
+                });
             }
 
             for r in &self.results {
@@ -169,6 +175,40 @@ impl eframe::App for ImageCompressionApp {
         if let Some(dir) = self.dir_dialog.take_picked() {
             self.output_dir = Some(dir);
         }
+    }
+}
+
+/// 1ファイルを圧縮して、結果の文字列を返す（self を使わない）
+fn compress_one(input: &Path, out_dir: &Path, settings: &Settings) -> String {
+    // 元のファイル名から拡張子を除いた部分（photo_large.jpg → photo_large）
+    let stem = input.file_stem().unwrap().to_string_lossy();
+    let ext = settings.format.extension();
+    let mut output = out_dir.join(format!("{}.{}", stem, ext));
+
+    // 元のファイルを上書きしてしまう場合は、名前に _compressed を付ける
+    if output == input {
+        output = out_dir.join(format!("{}_compressed.{}", stem, ext));
+    }
+
+    let result = compress::compress(
+        &input.to_string_lossy(),
+        &output.to_string_lossy(),
+        settings,
+    );
+
+    // 表示用のファイル名
+    let name = input.file_name().unwrap().to_string_lossy();
+
+    match result {
+        Ok(outcome) => {
+            let ratio =
+                100.0 * (outcome.before as f64 - outcome.after as f64) / outcome.before as f64;
+            format!(
+                "{}: {} → {} バイト ({:.1}% 削減)",
+                name, outcome.before, outcome.after, ratio
+            )
+        }
+        Err(e) => format!("{}: エラー: {}", name, e),
     }
 }
 
@@ -232,6 +272,7 @@ pub fn run() -> eframe::Result {
                 output_dir: None,
                 dir_dialog: FileDialog::new(),
                 results: Vec::new(),
+                receiver: None,
             }))
         }),
     )
