@@ -5,7 +5,11 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::sync::mpsc;
 use std::thread;
-
+#[derive(PartialEq, Clone, Copy)]
+enum Naming {
+    Auto,   // 自動
+    Manual, // 手動
+}
 /// アプリの状態（画面に表示するデータ）を持つ構造体
 struct ImageCompressionApp {
     message: String,
@@ -19,6 +23,7 @@ struct ImageCompressionApp {
     dir_dialog: FileDialog,
     results: Vec<String>,
     receiver: Option<mpsc::Receiver<String>>,
+    naming: Naming,
 }
 
 impl ImageCompressionApp {
@@ -43,15 +48,25 @@ impl ImageCompressionApp {
             },
         };
 
-        let files = self.files.clone();
-        let ctx = ctx.clone();
+        // 実行した日時（全ファイル共通）
+        let stamp = chrono::Local::now().format("%Y%m%d-%H%M%S").to_string();
 
+        // (入力パス, 出力パス) の組を、全ファイル分作る
+        let mut jobs: Vec<(PathBuf, PathBuf)> = Vec::new();
+        for input in &self.files {
+            let stem = input.file_stem().unwrap().to_string_lossy();
+            let name = auto_name(&stem, settings.max_size, &stamp);
+            let output = out_dir.join(format!("{}.{}", name, settings.format.extension()));
+            jobs.push((input.clone(), output));
+        }
+
+        let ctx = ctx.clone();
         let (tx, rx) = mpsc::channel();
         self.receiver = Some(rx);
 
         thread::spawn(move || {
-            for input in &files {
-                let line = compress_one(input, &out_dir, &settings);
+            for (input, output) in &jobs {
+                let line = compress_one(input, output, &settings);
                 tx.send(line).ok();
                 ctx.request_repaint();
             }
@@ -109,6 +124,12 @@ impl eframe::App for ImageCompressionApp {
                 ui.radio_value(&mut self.format, Format::Png, "PNG");
                 ui.radio_value(&mut self.format, Format::Webp, "WebP");
                 ui.radio_value(&mut self.format, Format::Avif, "AVIF");
+            });
+
+            ui.horizontal(|ui| {
+                ui.label("ファイル名:");
+                ui.radio_value(&mut self.naming, Naming::Auto, "自動");
+                ui.radio_value(&mut self.naming, Naming::Manual, "手動");
             });
 
             ui.add_enabled(
@@ -178,34 +199,33 @@ impl eframe::App for ImageCompressionApp {
     }
 }
 
-/// 1ファイルを圧縮して、結果の文字列を返す（self を使わない）
-fn compress_one(input: &Path, out_dir: &Path, settings: &Settings) -> String {
-    // 元のファイル名から拡張子を除いた部分（photo_large.jpg → photo_large）
-    let stem = input.file_stem().unwrap().to_string_lossy();
-    let ext = settings.format.extension();
-    let mut output = out_dir.join(format!("{}.{}", stem, ext));
-
-    // 元のファイルを上書きしてしまう場合は、名前に _compressed を付ける
-    if output == input {
-        output = out_dir.join(format!("{}_compressed.{}", stem, ext));
+/// 自動リネームのファイル名（拡張子なし）を作る
+fn auto_name(stem: &str, max_size: Option<u32>, stamp: &str) -> String {
+    match max_size {
+        Some(size) => format!("{}_compressed_{}px_{}", stem, size, stamp),
+        None => format!("{}_compressed_{}", stem, stamp),
     }
+}
 
+/// 1ファイルを圧縮して、結果の文字列を返す（self を使わない）
+fn compress_one(input: &Path, output: &Path, settings: &Settings) -> String {
     let result = compress::compress(
         &input.to_string_lossy(),
         &output.to_string_lossy(),
         settings,
     );
 
-    // 表示用のファイル名
+    // 表示用：「元の名前 → 出力の名前」
     let name = input.file_name().unwrap().to_string_lossy();
+    let out_name = output.file_name().unwrap().to_string_lossy();
 
     match result {
         Ok(outcome) => {
             let ratio =
                 100.0 * (outcome.before as f64 - outcome.after as f64) / outcome.before as f64;
             format!(
-                "{}: {} → {} バイト ({:.1}% 削減)",
-                name, outcome.before, outcome.after, ratio
+                "{} → {}: {} → {} バイト ({:.1}% 削減)",
+                name, out_name, outcome.before, outcome.after, ratio
             )
         }
         Err(e) => format!("{}: エラー: {}", name, e),
@@ -273,6 +293,7 @@ pub fn run() -> eframe::Result {
                 dir_dialog: FileDialog::new(),
                 results: Vec::new(),
                 receiver: None,
+                naming: Naming::Auto,
             }))
         }),
     )
